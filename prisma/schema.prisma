@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Competicion {
+  id        String    @id @default(cuid())
+  nombre    String
+  slug      String    @unique
+  temporada String
+  activa    Boolean   @default(true)
+  partidos  Partido[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Club {
+  id              String           @id @default(cuid())
+  nombre          String
+  slug            String           @unique
+  ciudad          String
+  estadio         String
+  entrenador      String
+  logoUrl         String?
+  colores         String
+  activo          Boolean          @default(true)
+  jugadores       Jugador[]
+  partidosLocal   Partido[]        @relation("PartidoLocal")
+  partidosVisita  Partido[]        @relation("PartidoVisitante")
+  eventos         EventoPartido[]
+  transferenciasOrigen  Transferencia[] @relation("ClubOrigen")
+  transferenciasDestino Transferencia[] @relation("ClubDestino")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Jugador {
+  id             String           @id @default(cuid())
+  clubId         String
+  club           Club             @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  nombre         String
+  slug           String           @unique
+  posicion       String
+  nacionalidad   String
+  fechaNacimiento String?
+  numeroCamiseta Int?
+  fotoUrl        String?
+  activo         Boolean          @default(true)
+  eventos        EventoPartido[]  @relation("JugadorEvento")
+  eventosRelacionados EventoPartido[] @relation("JugadorRelacionado")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Partido {
+  id             String         @id @default(cuid())
+  competicionId  String
+  competicion    Competicion    @relation(fields: [competicionId], references: [id])
+  fechaNumero    Int
+  dia            String
+  hora           String
+  estadio        String
+  localId        String
+  visitanteId    String
+  local          Club           @relation("PartidoLocal", fields: [localId], references: [id])
+  visitante      Club           @relation("PartidoVisitante", fields: [visitanteId], references: [id])
+  golesLocal     Int?
+  golesVisitante Int?
+  estado         String         @default("PROGRAMADO")
+  eventos        EventoPartido[]
+  figuraPartido  String?
+  observaciones  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model EventoPartido {
+  id                  String           @id @default(cuid())
+  partidoId           String
+  partido             Partido          @relation(fields: [partidoId], references: [id], onDelete: Cascade)
+  minuto              Int
+  tipo                String
+  clubId              String
+  club                Club             @relation(fields: [clubId], references: [id])
+  jugadorId           String
+  jugador             Jugador          @relation("JugadorEvento", fields: [jugadorId], references: [id])
+  jugadorRelacionadoId String?
+  jugadorRelacionado  Jugador?         @relation("JugadorRelacionado", fields: [jugadorRelacionadoId], references: [id])
+  detalle             String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Noticia {
+  id              String        @id @default(cuid())
+  titulo          String
+  slug            String        @unique
+  bajada          String
+  categoria       String
+  autor           String
+  imagenDestacada String
+  cuerpo          String
+  etiquetas       String
+  estado          String        @default("BORRADOR")
+  destacada       Boolean       @default(false)
+  ultimaHora      Boolean       @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Transferencia {
+  id            String              @id @default(cuid())
+  jugadorNombre String
+  clubOrigenId  String?
+  clubOrigen    Club?               @relation("ClubOrigen", fields: [clubOrigenId], references: [id])
+  clubDestinoId String?
+  clubDestino   Club?               @relation("ClubDestino", fields: [clubDestinoId], references: [id])
+  tipo          String
+  estado        String
+  fecha         String
+  fuente        String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
