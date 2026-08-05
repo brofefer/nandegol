@@ -3,36 +3,40 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
 model Competicion {
-  id        String    @id @default(cuid())
-  nombre    String
-  slug      String    @unique
-  temporada String
-  activa    Boolean   @default(true)
-  partidos  Partido[]
+  id            String    @id @default(cuid())
+  nombre        String
+  slug          String    @unique
+  temporada     String
+  activa        Boolean   @default(true)
+  apiFootballId Int?
+  partidos      Partido[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 model Club {
-  id              String           @id @default(cuid())
-  nombre          String
-  slug            String           @unique
-  ciudad          String
-  estadio         String
-  entrenador      String
-  logoUrl         String?
-  colores         String
-  activo          Boolean          @default(true)
-  jugadores       Jugador[]
-  partidosLocal   Partido[]        @relation("PartidoLocal")
-  partidosVisita  Partido[]        @relation("PartidoVisitante")
-  eventos         EventoPartido[]
+  id                    String          @id @default(cuid())
+  nombre                String
+  slug                  String          @unique
+  ciudad                String
+  estadio               String
+  entrenador            String
+  logoUrl               String?
+  colores               String
+  activo                Boolean         @default(true)
+  apiFootballId         Int?            @unique
+  esSeleccion           Boolean         @default(false)
+  pais                  String          @default("Paraguay")
+  jugadores             Jugador[]
+  partidosLocal         Partido[]       @relation("PartidoLocal")
+  partidosVisita        Partido[]       @relation("PartidoVisitante")
+  eventos               EventoPartido[]
   transferenciasOrigen  Transferencia[] @relation("ClubOrigen")
   transferenciasDestino Transferencia[] @relation("ClubDestino")
 
@@ -41,90 +45,327 @@ model Club {
 }
 
 model Jugador {
-  id             String           @id @default(cuid())
-  clubId         String
-  club           Club             @relation(fields: [clubId], references: [id], onDelete: Cascade)
-  nombre         String
-  slug           String           @unique
-  posicion       String
-  nacionalidad   String
-  fechaNacimiento String?
-  numeroCamiseta Int?
-  fotoUrl        String?
-  activo         Boolean          @default(true)
-  eventos        EventoPartido[]  @relation("JugadorEvento")
+  id                  String          @id @default(cuid())
+  clubId              String
+  club                Club            @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  nombre              String
+  slug                String          @unique
+  posicion            String
+  nacionalidad        String
+  fechaNacimiento     String?
+  numeroCamiseta      Int?
+  fotoUrl             String?
+  activo              Boolean         @default(true)
+  apiFootballId       Int?            @unique
+  eventos             EventoPartido[] @relation("JugadorEvento")
   eventosRelacionados EventoPartido[] @relation("JugadorRelacionado")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
+// Catálogo canónico de competiciones entregadas por proveedores deportivos.
+// Se mantiene separado de Competicion porque una misma liga externa posee
+// muchas temporadas y no siempre está publicada todavía en el sitio editorial.
+model CompeticionExterna {
+  id         String                        @id @default(cuid())
+  proveedor  String                        @default("API_FOOTBALL")
+  externoId  Int
+  nombre     String
+  tipo       String
+  pais       String
+  codigoPais String?
+  logoUrl    String?
+  banderaUrl String?
+  activa     Boolean                       @default(true)
+  temporadas TemporadaCompeticionExterna[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([proveedor, externoId])
+  @@index([pais, activa])
+}
+
+// Conserva la cobertura por año porque API-Football puede ofrecer eventos,
+// alineaciones o estadísticas en una temporada y no ofrecerlos en otra.
+model TemporadaCompeticionExterna {
+  id              String                       @id @default(cuid())
+  competicionId   String
+  competicion     CompeticionExterna           @relation(fields: [competicionId], references: [id], onDelete: Cascade)
+  anio            Int
+  inicio          String?
+  fin             String?
+  actual          Boolean                      @default(false)
+  cobertura       String                       @db.Text
+  ultimaRevision  DateTime                     @default(now())
+  participaciones ParticipacionEquipoExterna[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([competicionId, anio])
+  @@index([anio, actual])
+}
+
+// Incluye clubes, selecciones y categorías juveniles. El ID del proveedor es
+// la identidad técnica; el nombre puede cambiar sin crear un registro nuevo.
+model EquipoExterno {
+  id              String                       @id @default(cuid())
+  proveedor       String                       @default("API_FOOTBALL")
+  externoId       Int
+  nombre          String
+  codigo          String?
+  pais            String
+  nacional        Boolean                      @default(false)
+  categoria       String                       @default("CLUB")
+  fundado         Int?
+  logoUrl         String?
+  estadioId       Int?
+  estadio         String?
+  direccion       String?
+  ciudad          String?
+  capacidad       Int?
+  imagenEstadio   String?
+  activo          Boolean                      @default(true)
+  participaciones ParticipacionEquipoExterna[]
+  plantel         PlantelEquipoExterno[]
+  entrenadores    EquipoEntrenadorExterno[]
+  ajusteEditorial AjusteEquipoExterno?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([proveedor, externoId])
+  @@index([pais, nacional, activo])
+}
+
+model JugadorExterno {
+  id              String                 @id @default(cuid())
+  proveedor       String                 @default("API_FOOTBALL")
+  externoId       Int
+  nombre          String
+  edad            Int?
+  fechaNacimiento String?
+  lugarNacimiento String?
+  paisNacimiento  String?
+  nacionalidad    String?
+  altura          String?
+  peso            String?
+  fotoUrl         String?
+  activo          Boolean                @default(true)
+  planteles       PlantelEquipoExterno[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([proveedor, externoId])
+  @@index([nombre])
+}
+
+model PlantelEquipoExterno {
+  id        String         @id @default(cuid())
+  equipoId  String
+  equipo    EquipoExterno  @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  jugadorId String
+  jugador   JugadorExterno @relation(fields: [jugadorId], references: [id], onDelete: Cascade)
+  numero    Int?
+  posicion  String?
+  activo    Boolean        @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([equipoId, jugadorId])
+  @@index([jugadorId])
+}
+
+model EntrenadorExterno {
+  id              String                    @id @default(cuid())
+  proveedor       String                    @default("API_FOOTBALL")
+  externoId       Int
+  nombre          String
+  edad            Int?
+  fechaNacimiento String?
+  lugarNacimiento String?
+  paisNacimiento  String?
+  nacionalidad    String?
+  altura          String?
+  peso            String?
+  fotoUrl         String?
+  activo          Boolean                   @default(true)
+  equipos         EquipoEntrenadorExterno[]
+  ajustes         AjusteEquipoExterno[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([proveedor, externoId])
+  @@index([nombre])
+}
+
+model EquipoEntrenadorExterno {
+  id           String            @id @default(cuid())
+  equipoId     String
+  equipo       EquipoExterno     @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  entrenadorId String
+  entrenador   EntrenadorExterno @relation(fields: [entrenadorId], references: [id], onDelete: Cascade)
+  activo       Boolean           @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([equipoId, entrenadorId])
+  @@index([entrenadorId])
+}
+
+model TransferenciaExterna {
+  id               String  @id @default(cuid())
+  proveedor        String  @default("API_FOOTBALL")
+  claveExterna     String  @unique
+  jugadorExternoId Int?
+  jugadorNombre    String
+  fecha            String
+  tipo             String?
+  equipoOrigenId   Int?
+  equipoOrigen     String?
+  logoOrigen       String?
+  equipoDestinoId  Int?
+  equipoDestino    String?
+  logoDestino      String?
+  actualizadoEnApi String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([jugadorExternoId])
+  @@index([equipoOrigenId, equipoDestinoId])
+  @@index([fecha])
+}
+
+model PartidoExterno {
+  id                   String                @id @default(cuid())
+  proveedor            String                @default("API_FOOTBALL")
+  externoId            Int
+  competicionExternoId Int
+  competicionNombre    String
+  competicionPais      String?
+  temporada            Int
+  ronda                String?
+  fechaHora            String
+  zonaHoraria          String?
+  arbitro              String?
+  estadioExternoId     Int?
+  estadio              String?
+  ciudad               String?
+  estado               String
+  minuto               Int?
+  localExternoId       Int
+  localNombre          String
+  localLogoUrl         String?
+  golesLocal           Int?
+  visitanteExternoId   Int
+  visitanteNombre      String
+  visitanteLogoUrl     String?
+  golesVisitante       Int?
+  datosMarcador        String                @db.Text
+  datosEventos         String?               @db.LongText
+  datosAlineaciones    String?               @db.LongText
+  datosEstadisticas    String?               @db.LongText
+  ajusteEditorial      AjustePartidoExterno?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([proveedor, externoId])
+  @@index([competicionExternoId, temporada])
+  @@index([localExternoId, fechaHora])
+  @@index([visitanteExternoId, fechaHora])
+  @@index([estado, fechaHora])
+}
+
+model ParticipacionEquipoExterna {
+  id          String                      @id @default(cuid())
+  temporadaId String
+  temporada   TemporadaCompeticionExterna @relation(fields: [temporadaId], references: [id], onDelete: Cascade)
+  equipoId    String
+  equipo      EquipoExterno               @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([temporadaId, equipoId])
+  @@index([equipoId])
+}
+
 model Partido {
-  id             String         @id @default(cuid())
+  id             String          @id @default(cuid())
   competicionId  String
-  competicion    Competicion    @relation(fields: [competicionId], references: [id])
+  competicion    Competicion     @relation(fields: [competicionId], references: [id])
   fechaNumero    Int
   dia            String
   hora           String
   estadio        String
   localId        String
   visitanteId    String
-  local          Club           @relation("PartidoLocal", fields: [localId], references: [id])
-  visitante      Club           @relation("PartidoVisitante", fields: [visitanteId], references: [id])
+  local          Club            @relation("PartidoLocal", fields: [localId], references: [id])
+  visitante      Club            @relation("PartidoVisitante", fields: [visitanteId], references: [id])
   golesLocal     Int?
   golesVisitante Int?
-  estado         String         @default("PROGRAMADO")
+  estado         String          @default("PROGRAMADO")
   eventos        EventoPartido[]
   figuraPartido  String?
-  observaciones  String?
+  observaciones  String?         @db.Text
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 model EventoPartido {
-  id                  String           @id @default(cuid())
-  partidoId           String
-  partido             Partido          @relation(fields: [partidoId], references: [id], onDelete: Cascade)
-  minuto              Int
-  tipo                String
-  clubId              String
-  club                Club             @relation(fields: [clubId], references: [id])
-  jugadorId           String
-  jugador             Jugador          @relation("JugadorEvento", fields: [jugadorId], references: [id])
+  id                   String   @id @default(cuid())
+  partidoId            String
+  partido              Partido  @relation(fields: [partidoId], references: [id], onDelete: Cascade)
+  minuto               Int
+  tipo                 String
+  clubId               String
+  club                 Club     @relation(fields: [clubId], references: [id])
+  jugadorId            String
+  jugador              Jugador  @relation("JugadorEvento", fields: [jugadorId], references: [id])
   jugadorRelacionadoId String?
-  jugadorRelacionado  Jugador?         @relation("JugadorRelacionado", fields: [jugadorRelacionadoId], references: [id])
-  detalle             String?
+  jugadorRelacionado   Jugador? @relation("JugadorRelacionado", fields: [jugadorRelacionadoId], references: [id])
+  detalle              String?  @db.Text
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 model Noticia {
-  id              String        @id @default(cuid())
+  id              String  @id @default(cuid())
   titulo          String
-  slug            String        @unique
-  bajada          String
+  slug            String  @unique
+  bajada          String  @db.Text
   categoria       String
   autor           String
-  imagenDestacada String
-  cuerpo          String
-  etiquetas       String
-  estado          String        @default("BORRADOR")
-  destacada       Boolean       @default(false)
-  ultimaHora      Boolean       @default(false)
+  imagenDestacada String  @db.Text
+  creditoImagen   String? @db.VarChar(255)
+  cuerpo          String  @db.LongText
+  etiquetas       String  @db.Text
+  estado          String  @default("BORRADOR")
+  publicarEn      DateTime?
+  destacada       Boolean @default(false)
+  ultimaHora      Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 model Transferencia {
-  id            String              @id @default(cuid())
+  id            String  @id @default(cuid())
   jugadorNombre String
   clubOrigenId  String?
-  clubOrigen    Club?               @relation("ClubOrigen", fields: [clubOrigenId], references: [id])
+  clubOrigen    Club?   @relation("ClubOrigen", fields: [clubOrigenId], references: [id])
   clubDestinoId String?
-  clubDestino   Club?               @relation("ClubDestino", fields: [clubDestinoId], references: [id])
+  clubDestino   Club?   @relation("ClubDestino", fields: [clubDestinoId], references: [id])
   tipo          String
   estado        String
   fecha         String
@@ -132,4 +373,136 @@ model Transferencia {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Guarda la ultima respuesta conocida de cada recurso externo. Las paginas
+// publicas leen esta tabla y nunca consumen la API directamente.
+model CacheApi {
+  clave                String   @id @db.VarChar(255)
+  proveedor            String   @default("API_FOOTBALL")
+  recurso              String
+  parametros           String   @db.Text
+  datos                String   @db.LongText
+  estado               String   @default("VIGENTE")
+  resultados           Int      @default(0)
+  solicitudesRestantes Int?
+  obtenidoEn           DateTime
+  expiraEn             DateTime
+  error                String?  @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([recurso])
+  @@index([expiraEn])
+}
+
+// Bitacora resumida para impedir ejecuciones duplicadas y auditar el consumo.
+model EjecucionSincronizacion {
+  id                    String    @id @default(cuid())
+  modo                  String
+  estado                String    @default("EN_PROGRESO")
+  iniciadaEn            DateTime  @default(now())
+  finalizadaEn          DateTime?
+  solicitudesRealizadas Int       @default(0)
+  solicitudesRestantes  Int?
+  recursosActualizados  Int       @default(0)
+  detalle               String?   @db.LongText
+  error                 String?   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([estado, iniciadaEn])
+}
+
+// Usuarios y sesiones del panel. El navegador recibe un token aleatorio; en
+// la base solo se conserva su hash para que una filtracion no habilite sesiones.
+model UsuarioAdmin {
+  id           String            @id @default(cuid())
+  nombre       String
+  email        String            @unique
+  passwordHash String            @db.Text
+  rol          String            @default("ADMINISTRADOR")
+  activo       Boolean           @default(true)
+  sesiones     SesionAdmin[]
+  cambios      CambioEditorial[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model SesionAdmin {
+  id        String       @id @default(cuid())
+  tokenHash String       @unique @db.VarChar(64)
+  usuarioId String
+  usuario   UsuarioAdmin @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  expiraEn  DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([usuarioId, expiraEn])
+  @@index([expiraEn])
+}
+
+// Los datos importados permanecen intactos. Estos ajustes se aplican al leer
+// y sobreviven a futuras sincronizaciones hasta que un editor los restablezca.
+model AjustePartidoExterno {
+  id               String         @id @default(cuid())
+  partidoId        String         @unique
+  partido          PartidoExterno @relation(fields: [partidoId], references: [id], onDelete: Cascade)
+  fechaHora        String?
+  estadioExternoId Int?
+  estadio          String?
+  ciudad           String?
+  estado           String?
+  golesLocal       Int?
+  golesVisitante   Int?
+  penalesLocal     Int?
+  penalesVisitante Int?
+  corregirMarcador Boolean        @default(false)
+  alineacionesManual String?       @db.LongText
+  fuenteAlineaciones String?
+  referenciaAlineaciones String?
+  alineacionesConfirmadasEn DateTime?
+  motivo           String         @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AjusteEquipoExterno {
+  id                  String             @id @default(cuid())
+  equipoId            String             @unique
+  equipo              EquipoExterno      @relation(fields: [equipoId], references: [id], onDelete: Cascade)
+  entrenadorExternoId String?
+  entrenador          EntrenadorExterno? @relation(fields: [entrenadorExternoId], references: [id], onDelete: SetNull)
+  sinEntrenador       Boolean            @default(false)
+  estadioExternoId    Int?
+  estadio             String?
+  ciudad              String?
+  logoUrl             String?
+  motivo              String             @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([entrenadorExternoId])
+}
+
+model CambioEditorial {
+  id           String       @id @default(cuid())
+  usuarioId    String
+  usuario      UsuarioAdmin @relation(fields: [usuarioId], references: [id])
+  entidad      String
+  entidadId    String
+  accion       String
+  motivo       String       @db.Text
+  datosAntes   String?      @db.LongText
+  datosDespues String?      @db.LongText
+
+  createdAt DateTime @default(now())
+
+  @@index([entidad, entidadId, createdAt])
+  @@index([usuarioId, createdAt])
 }

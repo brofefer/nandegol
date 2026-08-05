@@ -100,6 +100,38 @@ async function crearEstructuraSiNoExiste() {
       "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       "updatedAt" DATETIME NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS "CacheApi" (
+      "clave" TEXT PRIMARY KEY NOT NULL,
+      "proveedor" TEXT NOT NULL DEFAULT 'API_FOOTBALL',
+      "recurso" TEXT NOT NULL,
+      "parametros" TEXT NOT NULL,
+      "datos" TEXT NOT NULL,
+      "estado" TEXT NOT NULL DEFAULT 'VIGENTE',
+      "resultados" INTEGER NOT NULL DEFAULT 0,
+      "solicitudesRestantes" INTEGER,
+      "obtenidoEn" DATETIME NOT NULL,
+      "expiraEn" DATETIME NOT NULL,
+      "error" TEXT,
+      "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" DATETIME NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS "CacheApi_recurso_idx" ON "CacheApi"("recurso")`,
+    `CREATE INDEX IF NOT EXISTS "CacheApi_expiraEn_idx" ON "CacheApi"("expiraEn")`,
+    `CREATE TABLE IF NOT EXISTS "EjecucionSincronizacion" (
+      "id" TEXT PRIMARY KEY NOT NULL,
+      "modo" TEXT NOT NULL,
+      "estado" TEXT NOT NULL DEFAULT 'EN_PROGRESO',
+      "iniciadaEn" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "finalizadaEn" DATETIME,
+      "solicitudesRealizadas" INTEGER NOT NULL DEFAULT 0,
+      "solicitudesRestantes" INTEGER,
+      "recursosActualizados" INTEGER NOT NULL DEFAULT 0,
+      "detalle" TEXT,
+      "error" TEXT,
+      "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" DATETIME NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS "EjecucionSincronizacion_estado_iniciadaEn_idx" ON "EjecucionSincronizacion"("estado", "iniciadaEn")`,
   ];
 
   for (const sentencia of sentencias) {
@@ -160,12 +192,6 @@ const eventos = [
   ["e6", "m2", 88, "GOL", "guarani", "p4", null],
 ];
 
-const noticias = [
-  ["n1", "Olimpia golpea en el clásico y se mete de lleno en la pelea", "olimpia-golpea-en-el-clasico", "El Decano venció a Cerro Porteño en un partido intenso.", "Copa de Primera", true, true],
-  ["n2", "Cerro Porteño responde con autoridad y sigue prendido", "cerro-responde-con-autoridad", "El Ciclón ajusta piezas para la siguiente fecha.", "Copa de Primera", false, false],
-  ["n3", "Libertad confirma refuerzo extranjero para la segunda rueda", "libertad-confirma-refuerzo-extranjero", "El Gumarelo movió el mercado.", "Mercado de pases", false, false],
-];
-
 async function main() {
   await crearEstructuraSiNoExiste();
 
@@ -175,7 +201,6 @@ async function main() {
   await prisma.jugador.deleteMany();
   await prisma.club.deleteMany();
   await prisma.competicion.deleteMany();
-  await prisma.noticia.deleteMany();
 
   for (const competicion of competiciones) {
     await prisma.competicion.create({ data: competicion });
@@ -211,25 +236,6 @@ async function main() {
   for (const [id, partidoId, minuto, tipo, clubId, jugadorId, jugadorRelacionadoId] of eventos) {
     await prisma.eventoPartido.create({
       data: { id, partidoId, minuto, tipo, clubId, jugadorId, jugadorRelacionadoId },
-    });
-  }
-
-  for (const [id, titulo, slug, bajada, categoria, destacada, ultimaHora] of noticias) {
-    await prisma.noticia.create({
-      data: {
-        id,
-        titulo,
-        slug,
-        bajada,
-        categoria,
-        autor: "Redacción Ñandegol",
-        imagenDestacada: "https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&w=1400&q=80",
-        cuerpo: "Contenido inicial cargado desde seed.",
-        etiquetas: "fútbol,paraguay",
-        estado: "PUBLICADO",
-        destacada,
-        ultimaHora,
-      },
     });
   }
 
