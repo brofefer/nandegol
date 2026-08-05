@@ -26,6 +26,7 @@ export const estadosTransferencia = [
 
 export const categoriasNoticia = [
   "Copa de Primera",
+  "Copa Paraguay",
   "Intermedia",
   "Selección Paraguaya",
   "Libertadores",
@@ -33,6 +34,6 @@ export const categoriasNoticia = [
   "Mercado de pases",
   "Fútbol femenino",
   "Juveniles",
+  "Videos",
   "Opinión",
 ];
-

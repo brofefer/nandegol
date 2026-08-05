@@ -1,0 +1,171 @@
+"use client";
+
+import { useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+type Liga = { id: number; nombre: string };
+
+const DESCRIPCIONES_MODO: Record<string, string> = {
+  recuperar: "Importa el fixture disponible, actualiza marcadores y recupera los detalles recientes.",
+  prueba: "Importa nuevamente una sola competición y temporada.",
+  detalles: "Completa eventos, alineaciones y estadísticas de partidos ya guardados. No incorpora jornadas nuevas.",
+  diaria: "Actualiza las competiciones nacionales incluidas en la operación diaria.",
+  "en-vivo": "Actualiza marcadores y detalles de los encuentros que están en ventana de juego.",
+};
+
+export function IntegrationTester({ ligas, temporadaInicial }: { ligas: Liga[]; temporadaInicial: number }) {
+  const router = useRouter();
+  const [modo, setModo] = useState("recuperar");
+  const clausura = ligas.find((liga) => /clausura/i.test(liga.nombre));
+  const [ligaId, setLigaId] = useState("todas");
+  const [temporada, setTemporada] = useState(String(temporadaInicial));
+  const [cargando, setCargando] = useState(false);
+  const [mensaje, setMensaje] = useState<string | null>(null);
+  const [detalles, setDetalles] = useState<string[]>([]);
+  const [error, setError] = useState(false);
+
+  function cambiarModo(nuevoModo: string) {
+    setModo(nuevoModo);
+    if (nuevoModo === "prueba" && ligaId === "todas") {
+      setLigaId(String(clausura?.id ?? ligas[0]?.id ?? 252));
+    }
+  }
+
+  async function sincronizar() {
+    setCargando(true);
+    setMensaje(null);
+    setDetalles([]);
+    setError(false);
+    try {
+      const respuesta = await fetch("/api/integracion/sincronizar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          modo,
+          ligaId: (modo === "prueba" || modo === "recuperar") && ligaId !== "todas"
+            ? Number(ligaId)
+            : undefined,
+          temporada: Number(temporada),
+          forzar: true,
+        }),
+      });
+      const tipoContenido = respuesta.headers.get("content-type") ?? "";
+      const contenido = await respuesta.text();
+      if (!tipoContenido.includes("application/json")) {
+        const explicacion = respuesta.status === 404
+          ? "La ruta de sincronización no está disponible. Reinicia el servidor de Ñandegol y vuelve a intentarlo."
+          : `El servidor devolvió una respuesta inesperada (HTTP ${respuesta.status}).`;
+        throw new Error(explicacion);
+      }
+
+      let datos: {
+        estado?: string;
+        recursosActualizados?: number;
+        solicitudesRealizadas?: number;
+        solicitudesRestantes?: number | null;
+        detalles?: string[];
+        errores?: string[];
+        error?: string;
+      };
+      try {
+        datos = JSON.parse(contenido) as typeof datos;
+      } catch {
+        throw new Error(`La sincronización devolvió datos incompletos (HTTP ${respuesta.status}).`);
+      }
+      if (!respuesta.ok) throw new Error(datos.error ?? "La sincronización no pudo completarse.");
+      setMensaje(
+        `${datos.estado}: ${datos.recursosActualizados ?? 0} recursos, ${datos.solicitudesRealizadas ?? 0} consultas, ${datos.solicitudesRestantes ?? "?"} restantes.`,
+      );
+      setDetalles([...(datos.detalles ?? []), ...(datos.errores ?? [])]);
+      router.refresh();
+    } catch (err) {
+      setError(true);
+      setMensaje(err instanceof Error ? err.message : "Error desconocido.");
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-4">
+      <div className="rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950">
+        <strong>Para traer próximos partidos o recuperar días sin conexión:</strong>{" "}
+        utiliza “Fixture y resultados”, elige la competición y pulsa Sincronizar. La operación
+        de detalles solo completa partidos que ya están guardados.
+      </div>
+      <div className="grid gap-3 md:grid-cols-[minmax(240px,1fr)_140px_minmax(260px,1fr)_auto] md:items-end">
+        <Campo etiqueta="Operación">
+          <Select value={modo} onValueChange={cambiarModo}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recuperar">Fixture y resultados</SelectItem>
+              <SelectItem value="prueba">Prueba controlada</SelectItem>
+              <SelectItem value="catalogo">Catálogo Paraguay</SelectItem>
+              <SelectItem value="selecciones">Selecciones paraguayas</SelectItem>
+              <SelectItem value="planteles">Planteles y transferencias</SelectItem>
+              <SelectItem value="internacional">Clubes en copas internacionales</SelectItem>
+              <SelectItem value="detalles">Completar detalles de partidos</SelectItem>
+              <SelectItem value="jugadores">Estadísticas de jugadores</SelectItem>
+              <SelectItem value="historico">Histórico desde temporada</SelectItem>
+              <SelectItem value="paraguay">Paraguay completo</SelectItem>
+              <SelectItem value="diaria">Sincronización diaria</SelectItem>
+              <SelectItem value="en-vivo">Partidos en vivo</SelectItem>
+            </SelectContent>
+          </Select>
+        </Campo>
+        <Campo etiqueta={modo === "historico" ? "Desde temporada" : "Temporada"}>
+          <Input
+            type="number"
+            min="2000"
+            max={new Date().getFullYear() + 1}
+            value={temporada}
+            onChange={(event) => setTemporada(event.target.value)}
+            disabled={modo === "catalogo" || modo === "paraguay" || modo === "en-vivo"}
+          />
+        </Campo>
+        <Campo etiqueta="Competición">
+          <Select value={ligaId} onValueChange={setLigaId} disabled={modo !== "prueba" && modo !== "recuperar"}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todas">Todas las competiciones nacionales</SelectItem>
+              {ligas.map((liga) => <SelectItem key={liga.id} value={String(liga.id)}>{liga.nombre} ({liga.id})</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Campo>
+        <Button onClick={sincronizar} disabled={cargando} className="md:min-w-36">
+          <RefreshCw className={`h-4 w-4 ${cargando ? "animate-spin" : ""}`} />
+          {cargando ? "Sincronizando" : "Sincronizar"}
+        </Button>
+      </div>
+      <p className="text-xs text-slate-500">
+        {DESCRIPCIONES_MODO[modo] ?? "Sincroniza el recurso seleccionado respetando la cuota disponible."}
+      </p>
+      {mensaje && (
+        <p className={`rounded-md px-3 py-2 text-sm font-bold ${error ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>
+          {mensaje}
+        </p>
+      )}
+      {detalles.length > 0 && (
+        <div className="max-h-64 overflow-y-auto rounded-md border border-slate-200 bg-slate-50 p-3">
+          <p className="mb-2 text-xs font-black uppercase text-slate-500">Detalle de ejecución</p>
+          <ul className="grid gap-1 text-xs text-slate-600">
+            {detalles.map((detalle, indice) => <li key={`${detalle}-${indice}`}>• {detalle}</li>)}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Campo({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
+  return (
+    <label className="grid gap-1.5 text-xs font-bold text-slate-500">
+      {etiqueta}
+      {children}
+    </label>
+  );
+}

@@ -27,15 +27,21 @@ export async function obtenerResumenAdminDesdeBD() {
     jugadoresRegistrados,
     golesCargados,
     asistenciasCargadas,
+    ajustesPartidos,
+    ajustesEquipos,
+    ultimosCambios,
   ] = await Promise.all([
     db.noticia.count({ where: { estado: "PUBLICADO" } }),
-    db.partido.count(),
-    db.partido.count({ where: { estado: { not: "FINALIZADO" } } }),
-    db.partido.count({ where: { estado: "FINALIZADO" } }),
-    db.club.count(),
-    db.jugador.count(),
-    db.eventoPartido.count({ where: { tipo: { in: ["GOL", "GOL_PENAL"] } } }),
-    db.eventoPartido.count({ where: { jugadorRelacionadoId: { not: null } } }),
+    db.partidoExterno.count(),
+    db.partidoExterno.count({ where: { estado: { notIn: ["FT", "AET", "PEN"] } } }),
+    db.partidoExterno.count({ where: { estado: { in: ["FT", "AET", "PEN"] } } }),
+    db.equipoExterno.count({ where: { pais: "Paraguay", nacional: false } }),
+    db.jugadorExterno.count(),
+    db.partidoExterno.aggregate({ _sum: { golesLocal: true, golesVisitante: true } }),
+    db.cacheApi.count({ where: { recurso: "asistidores" } }),
+    db.ajustePartidoExterno.count(),
+    db.ajusteEquipoExterno.count(),
+    db.cambioEditorial.findMany({ include: { usuario: true }, orderBy: { createdAt: "desc" }, take: 8 }),
   ]);
 
   return {
@@ -45,8 +51,9 @@ export async function obtenerResumenAdminDesdeBD() {
     partidosFinalizados,
     clubesRegistrados,
     jugadoresRegistrados,
-    golesCargados,
+    golesCargados: (golesCargados._sum.golesLocal ?? 0) + (golesCargados._sum.golesVisitante ?? 0),
     asistenciasCargadas,
+    ajustesActivos: ajustesPartidos + ajustesEquipos,
+    ultimosCambios,
   };
 }
-

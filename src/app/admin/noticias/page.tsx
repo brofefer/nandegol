@@ -1,32 +1,45 @@
+import { CalendarClock, ChevronDown, Pencil } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { EliminarNoticiaButton } from "@/components/admin/EliminarNoticiaButton";
 import { NewsEditor } from "@/components/admin/NewsEditor";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
+import { activarNoticiasProgramadas } from "@/lib/news";
+import { formatearFechaHoraParaguay } from "@/lib/fecha-hora";
+
+function fechaProgramada(fecha: Date | null) {
+  return fecha ? formatearFechaHoraParaguay(fecha) : "";
+}
 
 export default async function AdminNoticiasPage() {
-  const noticias = await db.noticia.findMany({ orderBy: { createdAt: "desc" } });
+  await activarNoticiasProgramadas();
+  const noticias = await db.noticia.findMany({ orderBy: [{ createdAt: "desc" }] });
 
   return (
     <AdminLayout title="Administración de noticias">
-      <div className="grid gap-6">
+      <div className="grid gap-8">
         <NewsEditor />
-        <Card className="p-5">
-          <h2 className="mb-4 text-xl font-black">Listado de noticias</h2>
-          <div className="grid gap-3">
+        <section>
+          <div className="mb-4"><p className="text-xs font-bold uppercase text-slate-400">{noticias.length} registros</p><h2 className="mt-1 text-xl font-black">Noticias creadas</h2></div>
+          <div className="divide-y divide-slate-200 border-y border-slate-200 bg-white">
             {noticias.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 p-3">
-                <span className="font-bold">{item.titulo}</span>
-                <div className="flex gap-2">
-                  <Badge variant={item.destacada ? "gold" : "outline"}>{item.destacada ? "Destacada" : "Normal"}</Badge>
-                  <Badge variant={item.ultimaHora ? "red" : "blue"}>{item.ultimaHora ? "Última hora" : item.estado}</Badge>
-                </div>
-              </div>
+              <details key={item.id} className="group px-4 py-1 open:bg-slate-50/60">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 py-4">
+                  <div className="min-w-52 flex-1"><p className="font-black text-slate-950">{item.titulo}</p><p className="mt-1 text-xs text-slate-500">{item.categoria} · /noticias/{item.slug}</p></div>
+                  {item.estado === "PROGRAMADO" && <span className="flex items-center gap-1 text-xs font-bold text-amber-700"><CalendarClock className="h-4 w-4" />{fechaProgramada(item.publicarEn)}</span>}
+                  {item.ultimaHora && <Badge variant="red">Última hora</Badge>}
+                  {item.destacada && <Badge variant="gold">Destacada</Badge>}
+                  <Badge variant={item.estado === "PUBLICADO" ? "green" : item.estado === "PROGRAMADO" ? "gold" : "outline"}>{item.estado}</Badge>
+                  <Pencil className="h-4 w-4 text-slate-400" /><ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
+                </summary>
+                <NewsEditor noticia={item} integrado />
+                <div className="flex justify-end pb-5"><EliminarNoticiaButton noticiaId={item.id} titulo={item.titulo} /></div>
+              </details>
             ))}
+            {noticias.length === 0 && <p className="py-12 text-center text-slate-500">Todavía no hay noticias creadas.</p>}
           </div>
-        </Card>
+        </section>
       </div>
     </AdminLayout>
   );
 }
-
