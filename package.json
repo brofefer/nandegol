@@ -9,10 +9,12 @@
     "lint": "eslint",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
-    "db:seed": "prisma db seed"
-  },
-  "prisma": {
-    "seed": "node prisma/seed.mjs"
+    "db:seed": "prisma db seed",
+    "db:prepare-api": "prisma db push",
+    "db:migrate:mysql": "prisma generate --config prisma.sqlite.config.ts && node scripts/migrar-sqlite-a-mysql.mjs",
+    "db:importar-copa-2026": "node --env-file=.env.local --experimental-strip-types scripts/importar-copa-paraguay-2026.mjs",
+    "sync:copa-historica": "node --env-file=.env.local scripts/sincronizar-historico-copa-paraguay.mjs",
+    "sync:live": "node --env-file=.env.local scripts/sincronizar-en-vivo.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
