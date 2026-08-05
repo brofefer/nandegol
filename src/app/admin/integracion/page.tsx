@@ -46,13 +46,15 @@ export default async function IntegracionPage() {
         <Metrica titulo="Transferencias" valor={estado.catalogo.transferencias} />
         <Metrica titulo="Partidos" valor={estado.catalogo.partidos} />
         <Metrica titulo="Torneos internacionales" valor={estado.catalogo.competicionesInternacionales} />
-        <Metrica titulo="Snapshots" valor={estado.snapshots.length} />
+        <Metrica titulo="Snapshots" valor={estado.snapshotsTotal} />
       </section>
 
       <Card className="mt-6 overflow-hidden">
         <div className="border-b border-slate-200 p-5">
-          <h2 className="text-lg font-black">Snapshots disponibles</h2>
-          <p className="text-sm text-slate-600">{estado.snapshots.length} recursos persistidos para las paginas publicas.</p>
+          <h2 className="text-lg font-black">Snapshots recientes</h2>
+          <p className="text-sm text-slate-600">
+            Ultimos {estado.snapshots.length} de {estado.snapshotsTotal.toLocaleString("es-PY")} recursos persistidos para las paginas publicas.
+          </p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

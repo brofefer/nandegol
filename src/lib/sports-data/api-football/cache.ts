@@ -69,8 +69,17 @@ export async function guardarSnapshot<T>({
   });
 }
 
-export async function listarEstadoSnapshots() {
+export async function contarSnapshots() {
+  return db.cacheApi.count();
+}
+
+/**
+ * Devuelve solo los snapshots mas recientes. Sin limite la tabla completa
+ * supera el millar de filas, que ni la vista admin ni el endpoint necesitan.
+ */
+export async function listarEstadoSnapshots(limite = 50) {
   const filas = await db.cacheApi.findMany({
+    take: limite,
     orderBy: { obtenidoEn: "desc" },
     select: {
       clave: true,
