@@ -20,7 +20,9 @@ export function calculatePlayerStats(matches: Match[], players: Player[]) {
       goalsAgainst: player.position === "goalkeeper" ? yellowCards + 1 : 0,
       played: 2 + goals + assists,
       goalAverage: goals / Math.max(1, 2 + goals + assists),
+      playerName: player.name,
+      position: player.position,
+      photoUrl: player.photoUrl,
     };
   });
 }
-

@@ -2,49 +2,68 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ClubHeader } from "@/components/clubs/ClubHeader";
 import { ClubSquad } from "@/components/clubs/ClubSquad";
-import { MatchCard } from "@/components/matches/MatchCard";
-import { NewsCard } from "@/components/news/NewsCard";
-import { StandingsTable } from "@/components/standings/StandingsTable";
+import { FixtureList } from "@/components/matches/FixtureList";
+import { NewsGrid } from "@/components/news/NewsGrid";
 import { SiteShell } from "@/components/layout/SiteShell";
-import { clubs } from "@/data/clubs";
-import { matches } from "@/data/matches";
-import { news } from "@/data/news";
-import { standings } from "@/data/standings";
+import { db } from "@/lib/db";
+import { obtenerNoticiasPublicadas } from "@/lib/news";
+import { slugify } from "@/lib/slugify";
+import { normalizarPartidoPersistido } from "@/lib/sports-data/base-normalizada";
+import type { Club } from "@/types/club";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return clubs.map((club) => ({ slug: club.slug }));
+async function buscarClub(slug: string) {
+  const equipos = await db.equipoExterno.findMany({
+    where: { pais: "Paraguay", nacional: false },
+    include: {
+      ajusteEditorial: { include: { entrenador: true } },
+      entrenadores: { where: { activo: true }, include: { entrenador: true }, orderBy: { updatedAt: "desc" }, take: 1 },
+      plantel: { where: { activo: true }, include: { jugador: true }, orderBy: [{ posicion: "asc" }, { numero: "asc" }] },
+    },
+  });
+  return equipos.find((equipo) => slugify(equipo.nombre) === slug);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const club = clubs.find((item) => item.slug === slug);
-  return { title: club?.name ?? "Club", description: `Detalle de ${club?.name ?? "club"} en Ñandegol.` };
+  const club = await buscarClub((await params).slug);
+  return { title: club?.nombre ?? "Club", description: `Plantel y partidos de ${club?.nombre ?? "club"} en Ñandegol.` };
 }
 
 export default async function ClubPage({ params }: Props) {
-  const { slug } = await params;
-  const club = clubs.find((item) => item.slug === slug);
-  if (!club) notFound();
-  const clubMatches = matches.filter((match) => match.homeTeamId === club.id || match.awayTeamId === club.id);
+  const equipo = await buscarClub((await params).slug);
+  if (!equipo) notFound();
+  const ajuste = equipo.ajusteEditorial;
+  const club: Club = {
+    id: equipo.id,
+    name: equipo.nombre,
+    slug: slugify(equipo.nombre),
+    city: ajuste?.ciudad ?? equipo.ciudad ?? "Paraguay",
+    stadium: ajuste?.estadio ?? equipo.estadio ?? "A confirmar",
+    coach: ajuste?.sinEntrenador ? "Sin entrenador confirmado" : ajuste?.entrenador?.nombre ?? equipo.entrenadores[0]?.entrenador.nombre ?? "A confirmar",
+    logoUrl: ajuste?.logoUrl ?? equipo.logoUrl ?? undefined,
+    colors: ["#061d38", "#d4af37"],
+    active: equipo.activo,
+  };
+  const [registros, noticiasPublicadas] = await Promise.all([
+    db.partidoExterno.findMany({
+      where: { OR: [{ localExternoId: equipo.externoId }, { visitanteExternoId: equipo.externoId }] },
+      include: { ajusteEditorial: true }, orderBy: { fechaHora: "desc" }, take: 12,
+    }),
+    obtenerNoticiasPublicadas(),
+  ]);
+  const nombreClub = equipo.nombre.toLocaleLowerCase("es");
+  const noticiasRelacionadas = noticiasPublicadas.filter((noticia) => [noticia.title, noticia.excerpt, ...noticia.tags].join(" ").toLocaleLowerCase("es").includes(nombreClub)).slice(0, 3);
+  const jugadores = equipo.plantel.map((item) => ({ id: item.jugador.id, nombre: item.jugador.nombre, posicion: item.posicion, numero: item.numero, nacionalidad: item.jugador.nacionalidad, fotoUrl: item.jugador.fotoUrl }));
+
   return (
     <SiteShell>
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-8">
+      <section className="mx-auto grid max-w-7xl gap-8 px-4 py-8">
         <ClubHeader club={club} />
-        <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          <div className="grid gap-6">
-            <section><h2 className="mb-4 text-2xl font-black">Plantel</h2><ClubSquad clubId={club.id} /></section>
-            <section><h2 className="mb-4 text-2xl font-black">Últimos y próximos partidos</h2><div className="grid gap-4 md:grid-cols-2">{clubMatches.map((match) => <MatchCard key={match.id} match={match} />)}</div></section>
-            <section><h2 className="mb-4 text-2xl font-black">Noticias relacionadas</h2><div className="grid gap-4 md:grid-cols-3">{news.slice(0, 3).map((item) => <NewsCard key={item.id} article={item} compact />)}</div></section>
-          </div>
-          <aside className="grid content-start gap-6">
-            <section><h2 className="mb-4 text-2xl font-black">Posición</h2><StandingsTable standings={standings.filter((row) => row.clubId === club.id)} compact /></section>
-            <section className="rounded-lg bg-white p-5 shadow-sm"><h2 className="text-xl font-black">Goleadores y asistidores</h2><p className="mt-3 text-sm text-slate-600">Módulo listo para conectarse con estadísticas del backend.</p></section>
-          </aside>
-        </div>
+        <section><h2 className="mb-4 text-2xl font-black">Plantel</h2><ClubSquad jugadores={jugadores} /></section>
+        <section><h2 className="mb-4 text-2xl font-black">Últimos y próximos partidos</h2><FixtureList matches={registros.map(normalizarPartidoPersistido).reverse()} /></section>
+        <section><h2 className="mb-4 text-2xl font-black">Noticias relacionadas</h2><NewsGrid articles={noticiasRelacionadas} /></section>
       </section>
     </SiteShell>
   );
 }
-

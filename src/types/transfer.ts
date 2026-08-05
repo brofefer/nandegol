@@ -1,8 +1,12 @@
 export type Transfer = {
   id: string;
+  playerId?: number;
+  paraguayanClubIds?: string[];
   player: string;
   fromClub: string;
   toClub: string;
+  fromClubLogoUrl?: string;
+  toClubLogoUrl?: string;
   type: string;
   status:
     | "Oficial"
@@ -16,3 +20,8 @@ export type Transfer = {
   source: string;
 };
 
+export type MarketClub = {
+  id: string;
+  name: string;
+  logoUrl?: string;
+};

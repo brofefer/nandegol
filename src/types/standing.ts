@@ -10,5 +10,7 @@ export type Standing = {
   goalDifference: number;
   points: number;
   lastFive: Array<"W" | "D" | "L">;
+  clubName?: string;
+  clubLogoUrl?: string;
+  description?: string | null;
 };
-
