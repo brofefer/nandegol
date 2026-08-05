@@ -28,6 +28,23 @@ export async function verificarPassword(password: string, almacenado: string) {
   return esperado.length === recibido.length && timingSafeEqual(esperado, recibido);
 }
 
+// Hash de descarte con el mismo costo que uno real: mismo formato y misma
+// longitud derivada, generado una vez por proceso. Ninguna contrasena puede
+// coincidir con el.
+const HASH_SENUELO = `${randomBytes(16).toString("hex")}:${randomBytes(64).toString("hex")}`;
+
+/**
+ * Ejecuta el mismo trabajo que una verificacion real y descarta el resultado.
+ *
+ * Sin esto, un correo inexistente responde de inmediato (nunca se llama a
+ * scrypt) y uno valido tarda lo que cuesta derivar la clave. Esa diferencia de
+ * tiempo alcanza para descubrir que cuentas estan dadas de alta sin acertar
+ * ninguna contrasena.
+ */
+export async function consumirTiempoDeVerificacion(password: string) {
+  await verificarPassword(password, HASH_SENUELO);
+}
+
 export async function crearSesionAdmin(usuarioId: string) {
   const token = randomBytes(32).toString("base64url");
   const expiraEn = new Date(Date.now() + DURACION_SESION_MS);

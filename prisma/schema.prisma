@@ -445,6 +445,20 @@ model SesionAdmin {
   @@index([expiraEn])
 }
 
+// Bitacora de intentos de acceso. Sirve para limitar la fuerza bruta y para
+// investigar accesos anomalos. No se guarda la contrasena probada.
+model IntentoAcceso {
+  id       String   @id @default(cuid())
+  email    String   @db.VarChar(191)
+  ip       String   @db.VarChar(45)
+  exitoso  Boolean  @default(false)
+  creadoEn DateTime @default(now())
+
+  @@index([email, creadoEn])
+  @@index([ip, creadoEn])
+  @@index([creadoEn])
+}
+
 // Los datos importados permanecen intactos. Estos ajustes se aplican al leer
 // y sobreviven a futuras sincronizaciones hasta que un editor los restablezca.
 model AjustePartidoExterno {

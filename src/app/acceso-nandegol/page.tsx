@@ -39,7 +39,11 @@ export default async function AccesoAdminPage({ searchParams }: { searchParams: 
           <Field label="Contraseña"><Input name="password" type="password" minLength={10} autoComplete={configurado ? "current-password" : "new-password"} required /></Field>
           {error && (
             <p className="rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
-              {error === "credenciales" ? "Correo o contraseña incorrectos." : "Completá los datos; la contraseña debe tener al menos 10 caracteres."}
+              {error === "credenciales"
+                ? "Correo o contraseña incorrectos."
+                : error === "limite"
+                  ? "Demasiados intentos fallidos. Esperá 15 minutos antes de volver a probar."
+                  : "Completá los datos; la contraseña debe tener al menos 10 caracteres."}
             </p>
           )}
           <Button type="submit" className="mt-1 w-full">
