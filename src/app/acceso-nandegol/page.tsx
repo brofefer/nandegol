@@ -34,7 +34,14 @@ export default async function AccesoAdminPage({ searchParams }: { searchParams: 
         </div>
 
         <form action={configurado ? iniciarSesionAdmin : configurarPrimerAdministrador} className="grid gap-4 p-6">
-          {!configurado && <Field label="Nombre"><Input name="nombre" autoComplete="name" required /></Field>}
+          {!configurado && (
+            <>
+              <Field label="Secreto de instalación">
+                <Input name="secreto" type="password" autoComplete="off" required />
+              </Field>
+              <Field label="Nombre"><Input name="nombre" autoComplete="name" required /></Field>
+            </>
+          )}
           <Field label="Correo electrónico"><Input name="email" type="email" autoComplete="username" required /></Field>
           <Field label="Contraseña"><Input name="password" type="password" minLength={10} autoComplete={configurado ? "current-password" : "new-password"} required /></Field>
           {error && (
@@ -43,7 +50,9 @@ export default async function AccesoAdminPage({ searchParams }: { searchParams: 
                 ? "Correo o contraseña incorrectos."
                 : error === "limite"
                   ? "Demasiados intentos fallidos. Esperá 15 minutos antes de volver a probar."
-                  : "Completá los datos; la contraseña debe tener al menos 10 caracteres."}
+                  : error === "instalacion"
+                    ? "Secreto de instalación inválido o instalación ya realizada."
+                    : "Completá los datos; la contraseña debe tener al menos 10 caracteres."}
             </p>
           )}
           <Button type="submit" className="mt-1 w-full">

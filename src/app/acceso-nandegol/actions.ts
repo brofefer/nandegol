@@ -7,7 +7,9 @@ import {
   consumirTiempoDeVerificacion,
   crearSesionAdmin,
   hashPassword,
+  ID_ADMINISTRADOR_INICIAL,
   verificarPassword,
+  verificarSecretoInstalacion,
 } from "@/lib/admin/auth";
 import {
   esperaProgresiva,
@@ -23,6 +25,12 @@ function texto(formData: FormData, campo: string) {
 export async function configurarPrimerAdministrador(formData: FormData) {
   if ((await db.usuarioAdmin.count()) > 0) redirect("/acceso-nandegol");
 
+  if (!verificarSecretoInstalacion(texto(formData, "secreto"))) {
+    const ip = await obtenerIpCliente();
+    await registrarIntentoAcceso("instalacion", ip, false);
+    redirect("/acceso-nandegol?error=instalacion");
+  }
+
   const nombre = texto(formData, "nombre");
   const email = texto(formData, "email").toLowerCase();
   const password = texto(formData, "password");
@@ -30,15 +38,24 @@ export async function configurarPrimerAdministrador(formData: FormData) {
     redirect("/acceso-nandegol?error=configuracion");
   }
 
-  const usuario = await db.usuarioAdmin.create({
-    data: {
-      nombre,
-      email,
-      passwordHash: await hashPassword(password),
-      rol: "ADMINISTRADOR",
-    },
-  });
-  await crearSesionAdmin(usuario.id);
+  const passwordHash = await hashPassword(password);
+  try {
+    await db.usuarioAdmin.create({
+      data: {
+        id: ID_ADMINISTRADOR_INICIAL,
+        nombre,
+        email,
+        passwordHash,
+        rol: "ADMINISTRADOR",
+      },
+    });
+  } catch {
+    // La clave primaria fija hace que una segunda peticion simultanea falle
+    // aqui en lugar de crear un administrador extra.
+    redirect("/acceso-nandegol?error=instalacion");
+  }
+
+  await crearSesionAdmin(ID_ADMINISTRADOR_INICIAL);
   redirect("/admin");
 }
 

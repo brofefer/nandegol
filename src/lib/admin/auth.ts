@@ -91,6 +91,36 @@ export async function requerirAdmin() {
   return sesion.usuario;
 }
 
+/**
+ * Cuenta cualquier usuario, activo o no. Si se contaran solo los activos, una
+ * cuenta desactivada dejaria el sitio mostrando otra vez el formulario de
+ * instalacion, que es justo lo que no debe reabrirse.
+ */
 export async function hayAdministrador() {
-  return (await db.usuarioAdmin.count({ where: { activo: true } })) > 0;
+  return (await db.usuarioAdmin.count()) > 0;
+}
+
+/**
+ * Id fijo del primer administrador. Al ser clave primaria, dos peticiones
+ * simultaneas no pueden crearlo las dos: la segunda choca contra la restriccion
+ * de unicidad. Es lo que cierra la carrera que deja un contador consultado
+ * antes de insertar.
+ */
+export const ID_ADMINISTRADOR_INICIAL = "administrador-inicial";
+
+/**
+ * El secreto vive solo en el entorno del servidor. Si no esta definido, la
+ * instalacion queda cerrada: es preferible que el primer arranque falle de
+ * forma visible a que quede una ruta abierta para que un tercero se apropie
+ * del panel.
+ */
+export function verificarSecretoInstalacion(recibido: string) {
+  const esperado = process.env.NANDEGOL_SECRETO_INSTALACION?.trim();
+  if (!esperado || esperado.length < 16 || !recibido) return false;
+
+  // Se comparan los hashes para que timingSafeEqual reciba siempre buffers de
+  // igual longitud, sin filtrar el largo del secreto.
+  const a = createHash("sha256").update(recibido).digest();
+  const b = createHash("sha256").update(esperado).digest();
+  return timingSafeEqual(a, b);
 }
