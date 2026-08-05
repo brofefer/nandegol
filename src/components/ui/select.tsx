@@ -1,7 +1,7 @@
 "use client";
 
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const Select = SelectPrimitive.Root;
@@ -19,14 +19,33 @@ export function SelectTrigger({ className, children, ...props }: React.Component
 }
 
 export function SelectContent({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  const { children, ...contentProps } = props;
   return (
     <SelectPrimitive.Portal>
-      <SelectPrimitive.Content className={cn("z-50 rounded-md border border-slate-200 bg-white shadow-lg", className)} {...props} />
+      <SelectPrimitive.Content
+        position="popper"
+        sideOffset={4}
+        className={cn("z-50 max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-slate-200 bg-white shadow-lg", className)}
+        {...contentProps}
+      >
+        <SelectPrimitive.Viewport className="p-1">
+          {children}
+        </SelectPrimitive.Viewport>
+      </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );
 }
 
 export function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
-  return <SelectPrimitive.Item className={cn("cursor-pointer px-3 py-2 text-sm outline-none hover:bg-slate-100", className)} {...props}>{children}</SelectPrimitive.Item>;
+  return (
+    <SelectPrimitive.Item
+      className={cn("relative flex cursor-pointer select-none items-center rounded-sm py-2 pl-8 pr-3 text-sm outline-none data-[highlighted]:bg-slate-100 data-[state=checked]:font-bold", className)}
+      {...props}
+    >
+      <span className="absolute left-2 grid h-4 w-4 place-items-center">
+        <SelectPrimitive.ItemIndicator><Check className="h-4 w-4 text-red-700" /></SelectPrimitive.ItemIndicator>
+      </span>
+      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+    </SelectPrimitive.Item>
+  );
 }
-

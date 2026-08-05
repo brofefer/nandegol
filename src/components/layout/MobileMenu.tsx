@@ -2,14 +2,16 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Menu, Search, UserCircle } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Input } from "@/components/ui/input";
 
 const links = [
   ["Inicio", "/"],
   ["Copa de Primera", "/copa-de-primera"],
+  ["Copa Paraguay", "/copa-paraguay"],
   ["Intermedia", "/intermedia"],
   ["Selección", "/seleccion-paraguaya"],
   ["Libertadores", "/libertadores"],
@@ -42,19 +44,27 @@ export function MobileMenu() {
             </div>
           </div>
         </SheetHeader>
-        <motion.nav initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="grid gap-2">
+        <motion.nav
+          initial="oculto"
+          animate="visible"
+          variants={{ visible: { transition: { staggerChildren: 0.035 } } }}
+          className="grid gap-1"
+        >
           {links.map(([label, href]) => (
-            <Link key={href} href={href} className="rounded-md px-3 py-3 font-bold text-slate-800 hover:bg-slate-100">
-              {label}
-            </Link>
+            <motion.div key={href} variants={{ oculto: { opacity: 0, x: 14 }, visible: { opacity: 1, x: 0 } }}>
+              <SheetClose asChild>
+                <Link href={href} className="block rounded-md px-3 py-2.5 font-bold text-slate-800 transition hover:bg-slate-100">
+                  {label}
+                </Link>
+              </SheetClose>
+            </motion.div>
           ))}
         </motion.nav>
-        <div className="mt-8 flex gap-2">
-          <Button variant="outline" size="icon"><Search className="h-4 w-4" /></Button>
-          <Button variant="secondary" className="flex-1"><UserCircle className="h-4 w-4" /> Iniciar sesión</Button>
-        </div>
+        <form action="/noticias" method="get" className="mt-8 flex gap-2">
+          <Input name="buscar" placeholder="Buscar noticias" aria-label="Buscar noticias" />
+          <Button type="submit" variant="outline" size="icon" aria-label="Buscar"><Search className="h-4 w-4" /></Button>
+        </form>
       </SheetContent>
     </Sheet>
   );
 }
-

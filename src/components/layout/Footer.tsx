@@ -19,6 +19,7 @@ export function Footer() {
         </div>
         <div className="grid gap-2 text-sm">
           <strong>Secciones</strong>
+          <Link href="/copa-paraguay">Copa Paraguay</Link>
           <Link href="/partidos">Partidos</Link>
           <Link href="/tabla">Tabla</Link>
           <Link href="/estadisticas">Estadísticas</Link>
@@ -26,10 +27,8 @@ export function Footer() {
         <div className="grid gap-2 text-sm">
           <strong>Ñandegol</strong>
           <Link href="/contacto">Contacto</Link>
-          <Link href="/admin">Panel administrador</Link>
         </div>
       </div>
     </footer>
   );
 }
-
