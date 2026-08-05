@@ -583,12 +583,64 @@ function permitido(cobertura: CoberturaLigaApi | undefined, campo: keyof Cobertu
   return cobertura?.[campo] === true;
 }
 
-async function verificarBloqueo() {
-  const limite = new Date(Date.now() - 10 * 60 * 1000);
-  return db.ejecucionSincronizacion.findFirst({
-    where: { estado: "EN_PROGRESO", iniciadaEn: { gte: limite } },
-    orderBy: { iniciadaEn: "desc" },
+const ID_BLOQUEO = "global";
+// Si el latido no se renueva en este plazo se considera que el proceso murio.
+const BLOQUEO_VENCIDO_MS = 3 * 60 * 1000;
+const LATIDO_MS = 30 * 1000;
+
+/**
+ * Toma el bloqueo global de sincronizacion.
+ *
+ * Antes se consultaba si habia una ejecucion en curso y despues se creaba otra
+ * en una operacion aparte, asi que dos peticiones simultaneas podian superar la
+ * comprobacion las dos. Aca la exclusion la da la clave primaria: insertar la
+ * fila o fallar.
+ *
+ * La condicion de vencimiento es el latido y no la hora de inicio: una
+ * sincronizacion larga pero viva conserva el bloqueo, mientras que una
+ * interrumpida por una caida lo libera sola.
+ */
+async function adquirirBloqueo(modo: string) {
+  const vencido = new Date(Date.now() - BLOQUEO_VENCIDO_MS);
+  await db.bloqueoSincronizacion.deleteMany({ where: { latidoEn: { lt: vencido } } });
+
+  try {
+    await db.bloqueoSincronizacion.create({ data: { id: ID_BLOQUEO, modo } });
+  } catch {
+    return false;
+  }
+
+  // Con el bloqueo tomado sabemos que ninguna otra sincronizacion esta viva,
+  // asi que lo que siga marcado EN_PROGRESO quedo colgado de una ejecucion
+  // anterior y se cierra para que no figure indefinidamente como activa.
+  await db.ejecucionSincronizacion.updateMany({
+    where: { estado: "EN_PROGRESO" },
+    data: {
+      estado: "ERROR",
+      finalizadaEn: new Date(),
+      error: "Interrumpida: el proceso dejo de responder.",
+    },
   });
+
+  return true;
+}
+
+async function liberarBloqueo() {
+  await db.bloqueoSincronizacion.deleteMany({ where: { id: ID_BLOQUEO } });
+}
+
+/**
+ * Renueva el latido mientras dura la sincronizacion y devuelve la funcion para
+ * detenerlo. unref evita que el temporizador mantenga vivo el proceso.
+ */
+function iniciarLatido() {
+  const temporizador = setInterval(() => {
+    void db.bloqueoSincronizacion
+      .updateMany({ where: { id: ID_BLOQUEO }, data: { latidoEn: new Date() } })
+      .catch(() => {});
+  }, LATIDO_MS);
+  temporizador.unref?.();
+  return () => clearInterval(temporizador);
 }
 
 async function descargarRecurso<T>({
@@ -1102,12 +1154,16 @@ export async function sincronizarApiFootball({
     throw new ErrorApiFootball("La temporada solicitada no es valida.");
   }
 
-  const ejecucionActiva = await verificarBloqueo();
-  if (ejecucionActiva) {
+  if (!(await adquirirBloqueo(modo))) {
     throw new ErrorApiFootball("Ya existe una sincronizacion en progreso.");
   }
 
+  const detenerLatido = iniciarLatido();
   const ejecucion = await db.ejecucionSincronizacion.create({ data: { modo } });
+  await db.bloqueoSincronizacion.updateMany({
+    where: { id: ID_BLOQUEO },
+    data: { ejecucionId: ejecucion.id },
+  });
   const contexto: ContextoSincronizacion = {
     solicitudesRealizadas: 0,
     solicitudesRestantes: null,
@@ -1363,5 +1419,10 @@ export async function sincronizarApiFootball({
       },
     });
     throw error;
+  } finally {
+    // Se libera siempre: si el bloqueo quedara tomado tras un error, ninguna
+    // sincronizacion posterior podria arrancar hasta que venciera el latido.
+    detenerLatido();
+    await liberarBloqueo();
   }
 }

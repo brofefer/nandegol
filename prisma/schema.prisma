@@ -398,6 +398,22 @@ model CacheApi {
 }
 
 // Bitacora resumida para impedir ejecuciones duplicadas y auditar el consumo.
+// Bloqueo global de sincronizacion. Una sola fila con clave fija: adquirir es
+// insertarla y liberar es borrarla, de modo que dos procesos simultaneos no
+// puedan tomarla los dos. El latido permite distinguir una sincronizacion larga
+// pero viva de una que quedo abandonada por una caida del proceso.
+model BloqueoSincronizacion {
+  id          String   @id
+  // Se completa despues de crear la ejecucion: el bloqueo se toma antes, para
+  // que dos procesos no lleguen a crear dos ejecuciones en paralelo.
+  ejecucionId String?
+  modo        String
+  adquiridoEn DateTime @default(now())
+  // Actualizado explicitamente por el latido, no por @updatedAt, para que el
+  // valor refleje el momento en que el proceso confirmo seguir vivo.
+  latidoEn    DateTime @default(now())
+}
+
 model EjecucionSincronizacion {
   id                    String    @id @default(cuid())
   modo                  String
