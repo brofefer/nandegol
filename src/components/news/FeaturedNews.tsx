@@ -6,7 +6,7 @@ import { ArrowUpRight, MessageCircle } from "lucide-react";
 import { motion } from "motion/react";
 import { Badge } from "@/components/ui/badge";
 import type { NewsArticle } from "@/types/news";
-import { formatDate } from "@/lib/utils";
+import { formatearFecha } from "@/lib/fecha-hora";
 
 export function FeaturedNews({ article }: { article: NewsArticle }) {
   return (
@@ -17,24 +17,24 @@ export function FeaturedNews({ article }: { article: NewsArticle }) {
       transition={{ duration: 0.45, ease: "easeOut" }}
       whileHover={{ y: -3 }}
     >
-      <Link href={`/noticias/${article.slug}`} className="group grid md:grid-cols-[1.35fr_1fr]">
-        <div className="relative min-h-72 overflow-hidden md:min-h-[440px]">
+      <Link href={`/noticias/${article.slug}`} className="group relative grid md:grid-cols-[1.35fr_1fr]">
+        <div className="shine-mask relative aspect-[4/3] overflow-hidden md:aspect-auto md:min-h-[400px]">
           <img src={article.imageUrl} alt={article.title} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent md:bg-gradient-to-r md:from-transparent md:to-slate-950/40" />
-          <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-black uppercase text-slate-950 backdrop-blur">
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent md:bg-gradient-to-r md:from-transparent md:to-slate-950/40" />
+          <div className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-[10px] font-black uppercase text-slate-950 backdrop-blur sm:left-4 sm:top-4 sm:text-xs">
             Portada
           </div>
         </div>
-        <div className="stadium-grid relative flex flex-col justify-center p-6 md:p-8">
+        <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col justify-end p-4 sm:p-5 md:relative md:inset-auto md:justify-center md:p-7">
           <Badge variant="gold">{article.category}</Badge>
-          <h1 className="mt-4 text-3xl font-black leading-tight transition-colors group-hover:text-amber-200 md:text-5xl">{article.title}</h1>
-          <p className="mt-4 text-base leading-7 text-slate-200">{article.excerpt}</p>
-          <div className="mt-6 flex flex-wrap items-center gap-3 text-sm font-bold text-slate-300">
+          <h1 className="mt-3 line-clamp-3 text-2xl font-black leading-tight transition-colors group-hover:text-amber-200 sm:text-3xl md:mt-4 md:text-4xl">{article.title}</h1>
+          <p className="mt-3 hidden text-sm leading-6 text-slate-200 md:mt-4 md:block md:text-base md:leading-7">{article.excerpt}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-slate-300 md:mt-6 md:text-sm">
             <span>{article.author}</span>
-            <span>{formatDate(article.publishedAt)}</span>
-            <span className="flex items-center gap-1"><MessageCircle className="h-4 w-4" />{article.comments} comentarios</span>
+            <span>{formatearFecha(article.publishedAt)}</span>
+            <span className="hidden items-center gap-1 sm:flex"><MessageCircle className="h-4 w-4" />{article.comments} comentarios</span>
           </div>
-          <span className="mt-7 inline-flex w-fit items-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-black text-slate-950 transition group-hover:bg-amber-300">
+          <span className="mt-6 hidden w-fit items-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-black text-slate-950 transition group-hover:bg-amber-300 md:inline-flex">
             Leer noticia <ArrowUpRight className="h-4 w-4" />
           </span>
         </div>
@@ -42,4 +42,3 @@ export function FeaturedNews({ article }: { article: NewsArticle }) {
     </motion.article>
   );
 }
-

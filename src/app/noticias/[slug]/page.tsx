@@ -1,24 +1,19 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
-import { LinkIcon, MessageCircle, Send, Share2 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { ArticleBody } from "@/components/news/ArticleBody";
 import { NewsCard } from "@/components/news/NewsCard";
+import { ShareButtons } from "@/components/news/ShareButtons";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { news } from "@/data/news";
-import { formatDate } from "@/lib/utils";
+import { obtenerNoticiaPublicada, obtenerNoticiasPublicadas } from "@/lib/news";
+import { formatearFecha } from "@/lib/fecha-hora";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return news.map((article) => ({ slug: article.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const article = news.find((item) => item.slug === slug);
+  const article = await obtenerNoticiaPublicada(slug);
   if (!article) return {};
   return {
     title: article.title,
@@ -31,8 +26,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ArticlePage({ params }: Props) {
   const { slug } = await params;
-  const article = news.find((item) => item.slug === slug);
+  const article = await obtenerNoticiaPublicada(slug);
   if (!article) notFound();
+  const news = await obtenerNoticiasPublicadas();
   const related = news.filter((item) => item.slug !== slug).slice(0, 3);
 
   return (
@@ -44,23 +40,18 @@ export default async function ArticlePage({ params }: Props) {
           <h1 className="mt-4 text-4xl font-black leading-tight text-slate-950 md:text-6xl">{article.title}</h1>
           <p className="mt-4 text-xl leading-8 text-slate-600">{article.excerpt}</p>
           <div className="mt-5 flex flex-wrap gap-3 text-sm font-bold text-slate-500">
-            <span>{article.author}</span><span>{formatDate(article.publishedAt)}</span><span>4 min de lectura</span><span>{article.comments} comentarios</span>
+            <span>{article.author}</span><span>{formatearFecha(article.publishedAt)}</span><span>4 min de lectura</span><span>{article.comments} comentarios</span>
           </div>
         </header>
         <figure className="my-8 overflow-hidden rounded-lg">
           <img src={article.imageUrl} alt={article.title} className="h-auto w-full" />
-          <figcaption className="bg-white p-3 text-sm text-slate-500">Imagen destacada simulada para Ñandegol.</figcaption>
+          {article.imageCredit && <figcaption className="bg-white p-3 text-sm text-slate-500">Imagen: {article.imageCredit}</figcaption>}
         </figure>
         <ArticleBody article={article} />
         <section className="mt-8 flex flex-wrap gap-2">
           {article.tags.map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}
         </section>
-        <aside className="mt-8 flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary"><Share2 className="h-4 w-4" />Facebook</Button>
-          <Button size="sm" variant="outline"><Send className="h-4 w-4" />X</Button>
-          <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700"><MessageCircle className="h-4 w-4" />WhatsApp</Button>
-          <Button size="sm" variant="outline"><LinkIcon className="h-4 w-4" />Copiar enlace</Button>
-        </aside>
+        <ShareButtons title={article.title} />
       </article>
       <section className="mx-auto max-w-7xl px-4 py-8"><h2 className="mb-4 text-2xl font-black">Noticias relacionadas</h2><div className="grid gap-5 md:grid-cols-3">{related.map((item) => <NewsCard key={item.id} article={item} compact />)}</div></section>
     </SiteShell>
