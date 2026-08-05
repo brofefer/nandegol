@@ -1,17 +1,8 @@
 import prismaPackage from "@prisma/client";
 import { copaParaguay2026 } from "../src/data/copa-paraguay-2026.ts";
+import { urlAplicacion } from "./url-base.mjs";
 
 const { PrismaClient } = prismaPackage;
-
-function construirUrlMysql() {
-  if (process.env.DATABASE_URL?.startsWith("mysql:")) return process.env.DATABASE_URL;
-  const usuario = process.env.MYSQL_ADMIN_USER?.trim();
-  const contrasena = process.env.MYSQL_ADMIN_PASSWORD;
-  const host = process.env.MYSQL_HOST?.trim() || "127.0.0.1";
-  const puerto = process.env.MYSQL_PORT?.trim() || "3307";
-  if (!usuario || !contrasena) throw new Error("Faltan las credenciales MySQL.");
-  return `mysql://${encodeURIComponent(usuario)}:${encodeURIComponent(contrasena)}@${host}:${puerto}/nandegol`;
-}
 
 function idEquipo(nombre) {
   let valor = 17;
@@ -24,7 +15,7 @@ function fechaHora(partido) {
   return new Date(`${partido.date}T${partido.time}:00-03:00`).toISOString();
 }
 
-const db = new PrismaClient({ datasourceUrl: construirUrlMysql() });
+const db = new PrismaClient({ datasourceUrl: urlAplicacion() });
 
 try {
   for (const [indice, partido] of copaParaguay2026.entries()) {

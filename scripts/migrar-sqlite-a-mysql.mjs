@@ -2,24 +2,16 @@ import { resolve } from "node:path";
 import { config } from "dotenv";
 import mysqlPackage from "@prisma/client";
 import sqlitePackage from "../prisma/generated/sqlite-client/index.js";
+import { urlAplicacion } from "./url-base.mjs";
 
 config({ path: ".env.local" });
 
 const { PrismaClient: MysqlPrismaClient } = mysqlPackage;
 const { PrismaClient: SqlitePrismaClient } = sqlitePackage;
 
-function construirUrlMysql() {
-  const usuario = process.env.MYSQL_ADMIN_USER?.trim();
-  const contrasena = process.env.MYSQL_ADMIN_PASSWORD;
-  const host = process.env.MYSQL_HOST?.trim() || "127.0.0.1";
-  const puerto = process.env.MYSQL_PORT?.trim() || "3307";
-  if (!usuario || !contrasena) throw new Error("Faltan las credenciales MySQL.");
-  return `mysql://${encodeURIComponent(usuario)}:${encodeURIComponent(contrasena)}@${host}:${puerto}/nandegol`;
-}
-
 const rutaSqlite = resolve("prisma/dev.db").replaceAll("\\", "/");
 const sqlite = new SqlitePrismaClient({ datasourceUrl: `file:${rutaSqlite}` });
-const mysql = new MysqlPrismaClient({ datasourceUrl: construirUrlMysql() });
+const mysql = new MysqlPrismaClient({ datasourceUrl: urlAplicacion() });
 
 // El orden respeta todas las claves foraneas: primero se crean catalogos y
 // entidades principales; luego planteles, participaciones, partidos y eventos.

@@ -1,4 +1,5 @@
 import prismaPackage from "@prisma/client";
+import { urlAplicacion } from "./url-base.mjs";
 
 const { PrismaClient } = prismaPackage;
 const apiKey = process.env.APISPORTS_KEY?.trim();
@@ -7,16 +8,6 @@ let consultas = 0;
 let restantes = null;
 
 if (!apiKey) throw new Error("Falta APISPORTS_KEY en .env.local.");
-
-function construirUrlMysql() {
-  if (process.env.DATABASE_URL?.startsWith("mysql:")) return process.env.DATABASE_URL;
-  const usuario = process.env.MYSQL_ADMIN_USER?.trim();
-  const contrasena = process.env.MYSQL_ADMIN_PASSWORD;
-  const host = process.env.MYSQL_HOST?.trim() || "127.0.0.1";
-  const puerto = process.env.MYSQL_PORT?.trim() || "3307";
-  if (!usuario || !contrasena) throw new Error("Faltan las credenciales MySQL.");
-  return `mysql://${encodeURIComponent(usuario)}:${encodeURIComponent(contrasena)}@${host}:${puerto}/nandegol`;
-}
 
 async function consultar(endpoint, parametros) {
   const url = new URL(`https://v3.football.api-sports.io/${endpoint}`);
@@ -100,7 +91,7 @@ async function guardarPartido(db, item) {
   });
 }
 
-const db = new PrismaClient({ datasourceUrl: construirUrlMysql() });
+const db = new PrismaClient({ datasourceUrl: urlAplicacion() });
 
 try {
   const catalogo = await consultar("leagues", { id: 501 });

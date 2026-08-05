@@ -19,9 +19,9 @@ import {
   unlinkSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import { partesConexion, urlAdmin } from "./url-base.mjs";
 
 const DIRECTORIO = resolve("prisma/backups");
-const BASE = "nandegol";
 const BASE_VERIFICACION = "nandegol_verificacion";
 const RESPALDOS_A_CONSERVAR = 7;
 
@@ -57,18 +57,16 @@ function ubicarBinario(nombre, variableEntorno) {
 }
 
 function conexion() {
-  const usuario = process.env.MYSQL_ADMIN_USER?.trim();
-  const contrasena = process.env.MYSQL_ADMIN_PASSWORD;
-  if (!usuario || contrasena === undefined) {
-    throw new Error("Faltan MYSQL_ADMIN_USER o MYSQL_ADMIN_PASSWORD en el entorno.");
-  }
+  // El volcado necesita leer todas las tablas, asi que usa la cuenta admin.
+  const partes = partesConexion(urlAdmin());
   return {
-    usuario,
-    host: process.env.MYSQL_HOST?.trim() || "127.0.0.1",
-    puerto: process.env.MYSQL_PORT?.trim() || "3307",
+    usuario: partes.usuario,
+    host: partes.host,
+    puerto: partes.puerto,
+    base: partes.base,
     // MYSQL_PWD evita que la contrasena aparezca en la lista de procesos, cosa
     // que si ocurre al pasarla como argumento.
-    entorno: { ...process.env, MYSQL_PWD: contrasena },
+    entorno: { ...process.env, MYSQL_PWD: partes.contrasena },
   };
 }
 
@@ -103,9 +101,9 @@ function marcaDeTiempo() {
   );
 }
 
-function rotar() {
+function rotar(base) {
   const respaldos = readdirSync(DIRECTORIO)
-    .filter((nombre) => nombre.startsWith(`${BASE}-`) && nombre.endsWith(".sql"))
+    .filter((nombre) => nombre.startsWith(`${base}-`) && nombre.endsWith(".sql"))
     .map((nombre) => ({ nombre, ruta: join(DIRECTORIO, nombre) }))
     .sort((a, b) => statSync(b.ruta).mtimeMs - statSync(a.ruta).mtimeMs);
 
@@ -116,8 +114,8 @@ function rotar() {
 }
 
 function respaldar(mysqldump, cnx) {
-  const destino = join(DIRECTORIO, `${BASE}-${marcaDeTiempo()}.sql`);
-  console.log(`Respaldando ${BASE} desde ${cnx.host}:${cnx.puerto}`);
+  const destino = join(DIRECTORIO, `${cnx.base}-${marcaDeTiempo()}.sql`);
+  console.log(`Respaldando ${cnx.base} desde ${cnx.host}:${cnx.puerto}`);
 
   // La salida va directo al archivo por descriptor: un dump de cientos de MB no
   // tiene por que pasar por la memoria del proceso.
@@ -134,7 +132,7 @@ function respaldar(mysqldump, cnx) {
         "--triggers",
         "--events",
         "--default-character-set=utf8mb4",
-        BASE,
+        cnx.base,
       ],
       cnx,
       { stdio: ["ignore", fd, "pipe"] },
@@ -179,7 +177,7 @@ function verificar(mysql, cnx, archivo) {
     }
 
     for (const tabla of TABLAS_CONTROL) {
-      const origen = consultar(mysql, cnx, BASE, `SELECT COUNT(*) FROM \`${tabla}\`;`);
+      const origen = consultar(mysql, cnx, cnx.base, `SELECT COUNT(*) FROM \`${tabla}\`;`);
       const restaurado = consultar(mysql, cnx, BASE_VERIFICACION, `SELECT COUNT(*) FROM \`${tabla}\`;`);
       const coincide = origen === restaurado;
       if (!coincide) diferencias += 1;
@@ -208,7 +206,7 @@ function principal() {
   const mysql = ubicarBinario("mysql", "MYSQL_BIN");
 
   const destino = respaldar(mysqldump, cnx);
-  rotar();
+  rotar(cnx.base);
 
   if (process.argv.includes("--verificar")) verificar(mysql, cnx, destino);
 }
