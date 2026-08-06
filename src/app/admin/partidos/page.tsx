@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { db } from "@/lib/db";
 import { obtenerEstadiosParaguayos } from "@/lib/admin-data/estadios";
 import { EstadioSelect } from "@/components/admin/EstadioSelect";
+import { Paginacion } from "@/components/admin/Paginacion";
 import {
   ManualLineupEditor,
   type AlineacionManualInicial,
@@ -18,7 +19,11 @@ import {
 import { formatearFecha, valorFechaHoraLocalParaguay } from "@/lib/fecha-hora";
 import type { AlineacionApi } from "@/lib/sports-data/detalle-partido";
 
-type Parametros = Promise<{ temporada?: string; liga?: string }>;
+type Parametros = Promise<{ temporada?: string; liga?: string; pagina?: string }>;
+
+// Cada partido rinde un formulario completo con editor de alineaciones, asi que
+// una competicion entera en una sola pagina genera una respuesta enorme.
+const PARTIDOS_POR_PAGINA = 20;
 
 function leerAlineaciones(valor: string | null) {
   if (!valor) return [] as AlineacionApi[];
@@ -78,10 +83,19 @@ export default async function AdminPartidosPage({ searchParams }: { searchParams
     ? ligaPedida
     : competiciones.find((item) => item.competicionExternoId === 252)?.competicionExternoId ?? competiciones[0]?.competicionExternoId;
 
+  const filtro = { temporada, competicionExternoId: ligaId };
+  const total = ligaId ? await db.partidoExterno.count({ where: filtro }) : 0;
+  const paginas = Math.max(1, Math.ceil(total / PARTIDOS_POR_PAGINA));
+  // Se acota a un rango valido para que una pagina fuera de rango no devuelva
+  // una lista vacia sin explicacion.
+  const pagina = Math.min(Math.max(1, Number(parametros.pagina) || 1), paginas);
+
   const partidos = ligaId ? await db.partidoExterno.findMany({
-    where: { temporada, competicionExternoId: ligaId },
+    where: filtro,
     include: { ajusteEditorial: true },
     orderBy: { fechaHora: "asc" },
+    skip: (pagina - 1) * PARTIDOS_POR_PAGINA,
+    take: PARTIDOS_POR_PAGINA,
   }) : [];
   const equipos = await db.equipoExterno.findMany({
     where: {
@@ -118,10 +132,11 @@ export default async function AdminPartidosPage({ searchParams }: { searchParams
           </select>
         </Field>
         <Button type="submit"><Filter className="h-4 w-4" />Filtrar</Button>
+        <input type="hidden" name="pagina" value="1" />
       </form>
 
       <div className="mb-5 flex items-end justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase text-slate-400">{partidos.length} registros</p><h2 className="mt-1 text-xl font-black text-slate-950">Fixture registrado</h2></div>
+        <div><p className="text-xs font-bold uppercase text-slate-400">{total.toLocaleString("es-PY")} registros</p><h2 className="mt-1 text-xl font-black text-slate-950">Fixture registrado</h2></div>
         <Badge variant="blue">Datos + ajustes editoriales</Badge>
       </div>
 
@@ -204,6 +219,14 @@ export default async function AdminPartidosPage({ searchParams }: { searchParams
         })}
         {partidos.length === 0 && <div className="grid min-h-64 place-items-center border-y border-slate-200 bg-white text-center text-slate-500"><div><CalendarClock className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-3 font-bold">No hay partidos para este filtro.</p></div></div>}
       </div>
+
+      <Paginacion
+        ruta="/admin/partidos"
+        parametros={{ temporada: String(temporada), liga: ligaId ? String(ligaId) : undefined }}
+        pagina={pagina}
+        porPagina={PARTIDOS_POR_PAGINA}
+        total={total}
+      />
     </AdminLayout>
   );
 }
