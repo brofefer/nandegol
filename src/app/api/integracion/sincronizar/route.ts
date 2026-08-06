@@ -12,7 +12,7 @@ function modoValido(valor: unknown): valor is ModoSincronizacion {
 }
 
 export async function POST(request: Request) {
-  if (!(await autorizadoOperativo(request))) {
+  if (!(await autorizadoOperativo(request, "integracion.ejecutar"))) {
     return Response.json({ error: "No autorizado." }, { status: 401 });
   }
 

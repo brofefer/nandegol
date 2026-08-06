@@ -3,8 +3,9 @@ import "server-only";
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { rolTienePermiso, type Permiso } from "@/lib/admin/permisos";
 
 const scrypt = promisify(scryptCallback);
 const COOKIE_SESION = "nandegol_admin";
@@ -97,6 +98,25 @@ export async function requerirAdmin() {
   const sesion = await obtenerSesionAdmin();
   if (!sesion) redirect("/acceso-nandegol");
   return sesion.usuario;
+}
+
+/**
+ * Exige un permiso concreto, no solo una sesion valida.
+ *
+ * Sin esto el campo rol se guardaba pero no se usaba, con lo cual un periodista
+ * tenia el mismo poder que un administrador. La falta de permiso responde 403 y
+ * no un redirect al login: quien la recibe ya esta autenticado, y mandarlo a
+ * iniciar sesion sugeriria que el problema es la sesion.
+ */
+export async function requerirPermiso(permiso: Permiso) {
+  const usuario = await requerirAdmin();
+  if (!rolTienePermiso(usuario.rol, permiso)) forbidden();
+  return usuario;
+}
+
+export async function tienePermiso(permiso: Permiso) {
+  const sesion = await obtenerSesionAdmin();
+  return Boolean(sesion && rolTienePermiso(sesion.usuario.rol, permiso));
 }
 
 /**

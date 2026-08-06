@@ -37,6 +37,9 @@ const nextConfig: NextConfig = {
   // Evita anunciar el framework y su version en cada respuesta.
   poweredByHeader: false,
   experimental: {
+    // Habilita forbidden(), que usa requerirPermiso() para devolver un 403
+    // propio cuando el usuario esta autenticado pero no autorizado.
+    authInterrupts: true,
     serverActions: {
       // Incluye el archivo y el overhead de multipart; la acción valida imágenes de hasta 6 MB.
       bodySizeLimit: "7mb",

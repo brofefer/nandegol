@@ -18,7 +18,7 @@ const HORAS_MAXIMAS_SIN_SINCRONIZAR = Number(process.env.NANDEGOL_HORAS_SIN_SINC
  * cuando algo falla, para que el monitoreo actue sin interpretar el cuerpo.
  */
 export async function GET(request: Request) {
-  if (!(await autorizadoOperativo(request))) {
+  if (!(await autorizadoOperativo(request, "integracion.ejecutar"))) {
     return Response.json({ error: "No autorizado." }, { status: 401 });
   }
 

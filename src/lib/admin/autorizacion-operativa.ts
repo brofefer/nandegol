@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { obtenerSesionAdmin } from "@/lib/admin/auth";
+import { rolTienePermiso, type Permiso } from "@/lib/admin/permisos";
 import { CONFIGURACION_API_FOOTBALL } from "@/lib/sports-data/api-football/config";
 
 /**
@@ -9,10 +10,11 @@ import { CONFIGURACION_API_FOOTBALL } from "@/lib/sports-data/api-football/confi
  *
  * Acepta dos credenciales porque hay dos consumidores distintos. Los trabajos
  * programados y las sondas de monitoreo usan el secreto por Bearer, que no
- * depende de una sesion de navegador. Un administrador con sesion valida puede
- * usarlas desde el panel sin conocer ese secreto.
+ * depende de una sesion de navegador. Desde el panel alcanza una sesion, pero
+ * ademas se exige el permiso correspondiente: sin eso cualquier rol con acceso
+ * al panel podria lanzar una sincronizacion y consumir la cuota diaria.
  */
-export async function autorizadoOperativo(request: Request) {
+export async function autorizadoOperativo(request: Request, permiso: Permiso) {
   const esperado = CONFIGURACION_API_FOOTBALL.secretoSincronizacion;
   const recibido = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
 
@@ -24,5 +26,6 @@ export async function autorizadoOperativo(request: Request) {
     if (timingSafeEqual(a, b)) return true;
   }
 
-  return Boolean(await obtenerSesionAdmin());
+  const sesion = await obtenerSesionAdmin();
+  return Boolean(sesion && rolTienePermiso(sesion.usuario.rol, permiso));
 }

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/slugify";
-import { requerirAdmin } from "@/lib/admin/auth";
+import { requerirPermiso, tienePermiso } from "@/lib/admin/auth";
 import {
   eliminarImagenLocalClub,
   eliminarImagenLocalNoticia,
@@ -30,9 +30,26 @@ function revalidarNoticias(...slugs: string[]) {
   slugs.filter(Boolean).forEach((slug) => revalidatePath(`/noticias/${slug}`));
 }
 
-function calcularPublicacion(formData: FormData, anterior?: { estado: string; publicarEn: Date | null; createdAt: Date }) {
+function calcularPublicacion(
+  formData: FormData,
+  puedePublicar: boolean,
+  anterior?: { estado: string; publicarEn: Date | null; createdAt: Date },
+) {
   const estado = texto(formData, "estado") || "BORRADOR";
   if (!['BORRADOR', 'PUBLICADO', 'PROGRAMADO'].includes(estado)) throw new Error("El estado editorial no es válido.");
+
+  // El estado llega en el formulario, asi que el permiso de edicion no alcanza:
+  // sin este control un periodista publicaria enviando estado=PUBLICADO. Quien
+  // no puede publicar tampoco puede despublicar, de modo que editar una nota ya
+  // publicada conserva su estado en lugar de bajarla.
+  if (!puedePublicar) {
+    const estadoAnterior = anterior?.estado ?? "BORRADOR";
+    if (estado !== estadoAnterior) {
+      throw new Error("Tu rol no habilita cambiar el estado de publicación de una noticia.");
+    }
+    return { estado: estadoAnterior, publicarEn: anterior?.publicarEn ?? null };
+  }
+
   if (estado === "PROGRAMADO") {
     const valor = texto(formData, "publicarEn");
     if (!valor) throw new Error("Indica la fecha y hora de publicación.");
@@ -49,7 +66,7 @@ function calcularPublicacion(formData: FormData, anterior?: { estado: string; pu
 }
 
 export async function crearNoticia(formData: FormData) {
-  const usuario = await requerirAdmin();
+  const usuario = await requerirPermiso("noticias.crear");
   const titulo = texto(formData, "titulo");
   const slug = texto(formData, "slug") || slugify(titulo);
   const archivo = formData.get("archivoImagen");
@@ -58,7 +75,7 @@ export async function crearNoticia(formData: FormData) {
     : validarUrlImagen(texto(formData, "imagenDestacada"));
   if (!imagenDestacada) throw new Error("Debes subir una imagen o indicar su URL.");
 
-  const publicacion = calcularPublicacion(formData);
+  const publicacion = calcularPublicacion(formData, await tienePermiso("noticias.publicar"));
   const noticia = await db.noticia.create({
     data: {
       titulo,
@@ -80,7 +97,7 @@ export async function crearNoticia(formData: FormData) {
 }
 
 export async function actualizarNoticia(formData: FormData) {
-  const usuario = await requerirAdmin();
+  const usuario = await requerirPermiso("noticias.editar");
   const noticiaId = texto(formData, "noticiaId");
   const anterior = await db.noticia.findUnique({ where: { id: noticiaId } });
   if (!anterior) throw new Error("No se encontró la noticia.");
@@ -92,7 +109,7 @@ export async function actualizarNoticia(formData: FormData) {
   const imagenDestacada = archivo instanceof File && archivo.size > 0
     ? await guardarImagenNoticia(archivo)
     : urlNueva ? validarUrlImagen(urlNueva) : anterior.imagenDestacada;
-  const publicacion = calcularPublicacion(formData, anterior);
+  const publicacion = calcularPublicacion(formData, await tienePermiso("noticias.publicar"), anterior);
 
   const actualizada = await db.noticia.update({
     where: { id: noticiaId },
@@ -118,7 +135,7 @@ export async function actualizarNoticia(formData: FormData) {
 }
 
 export async function eliminarNoticia(formData: FormData) {
-  const usuario = await requerirAdmin();
+  const usuario = await requerirPermiso("noticias.eliminar");
   const noticiaId = texto(formData, "noticiaId");
   const noticia = await db.noticia.findUnique({ where: { id: noticiaId } });
   if (!noticia) return;
@@ -131,7 +148,7 @@ export async function eliminarNoticia(formData: FormData) {
 }
 
 export async function crearPartido(formData: FormData) {
-  await requerirAdmin();
+  await requerirPermiso("partidos.crear");
   await db.partido.create({
     data: {
       competicionId: texto(formData, "competicionId"),
@@ -150,7 +167,7 @@ export async function crearPartido(formData: FormData) {
 }
 
 export async function actualizarPartido(formData: FormData) {
-  await requerirAdmin();
+  await requerirPermiso("partidos.ajustar");
   const partidoId = texto(formData, "partidoId");
 
   await db.partido.update({
@@ -170,7 +187,7 @@ export async function actualizarPartido(formData: FormData) {
 }
 
 export async function crearClub(formData: FormData) {
-  await requerirAdmin();
+  await requerirPermiso("clubes.crear");
   const nombre = texto(formData, "nombre");
   const colores = [texto(formData, "colorPrimario"), texto(formData, "colorSecundario")].filter(Boolean);
 
@@ -192,7 +209,7 @@ export async function crearClub(formData: FormData) {
 }
 
 export async function crearJugador(formData: FormData) {
-  await requerirAdmin();
+  await requerirPermiso("jugadores.crear");
   const nombre = texto(formData, "nombre");
 
   await db.jugador.create({
@@ -213,7 +230,7 @@ export async function crearJugador(formData: FormData) {
 }
 
 export async function crearTransferencia(formData: FormData) {
-  await requerirAdmin();
+  await requerirPermiso("mercado.crear");
   await db.transferencia.create({
     data: {
       jugadorNombre: texto(formData, "jugadorNombre"),
@@ -231,7 +248,7 @@ export async function crearTransferencia(formData: FormData) {
 }
 
 export async function actualizarPartidoImportado(formData: FormData) {
-  const usuario = await requerirAdmin();
+  const usuario = await requerirPermiso("partidos.ajustar");
   const partidoId = texto(formData, "partidoId");
   const motivo = texto(formData, "motivo");
   if (!partidoId || motivo.length < 5) throw new Error("El motivo de la corrección es obligatorio.");
@@ -299,7 +316,7 @@ export async function actualizarPartidoImportado(formData: FormData) {
 }
 
 export async function restablecerPartidoImportado(formData: FormData) {
-  const usuario = await requerirAdmin();
+  const usuario = await requerirPermiso("partidos.ajustar");
   const partidoId = texto(formData, "partidoId");
   const ajuste = await db.ajustePartidoExterno.findUnique({ where: { partidoId } });
   if (!ajuste) return;
@@ -359,7 +376,7 @@ function validarSeleccionEquipo(seleccion: SeleccionEquipoManual, nombreEquipo: 
 }
 
 export async function guardarAlineacionesManuales(formData: FormData) {
-  const usuario = await requerirAdmin();
+  const usuario = await requerirPermiso("alineaciones.gestionar");
   const partidoId = texto(formData, "partidoId");
   const fuente = texto(formData, "fuenteAlineaciones");
   const referencia = texto(formData, "referenciaAlineaciones");
@@ -474,7 +491,7 @@ export async function guardarAlineacionesManuales(formData: FormData) {
 }
 
 export async function eliminarAlineacionesManuales(formData: FormData) {
-  const usuario = await requerirAdmin();
+  const usuario = await requerirPermiso("alineaciones.gestionar");
   const partidoId = texto(formData, "partidoId");
   const partido = await db.partidoExterno.findUnique({
     where: { id: partidoId },
@@ -508,7 +525,7 @@ export async function eliminarAlineacionesManuales(formData: FormData) {
 }
 
 export async function actualizarEquipoImportado(formData: FormData) {
-  const usuario = await requerirAdmin();
+  const usuario = await requerirPermiso("clubes.ajustar");
   const equipoId = texto(formData, "equipoId");
   const seleccionTecnico = texto(formData, "entrenadorExternoId");
   const motivo = texto(formData, "motivo");
@@ -568,7 +585,7 @@ export async function actualizarEquipoImportado(formData: FormData) {
 }
 
 export async function restablecerEquipoImportado(formData: FormData) {
-  const usuario = await requerirAdmin();
+  const usuario = await requerirPermiso("clubes.ajustar");
   const equipoId = texto(formData, "equipoId");
   const ajuste = await db.ajusteEquipoExterno.findUnique({ where: { equipoId } });
   if (!ajuste) return;
