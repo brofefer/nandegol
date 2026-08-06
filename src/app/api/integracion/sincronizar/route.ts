@@ -1,6 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
-import { obtenerSesionAdmin } from "@/lib/admin/auth";
-import { CONFIGURACION_API_FOOTBALL } from "@/lib/sports-data/api-football/config";
+import { autorizadoOperativo } from "@/lib/admin/autorizacion-operativa";
 import {
   sincronizarApiFootball,
   type ModoSincronizacion,
@@ -9,25 +7,12 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function autorizado(request: Request) {
-  const esperado = CONFIGURACION_API_FOOTBALL.secretoSincronizacion;
-  const recibido = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  const bearerValido = esperado.length >= 16
-    && recibido.length === esperado.length
-    && timingSafeEqual(Buffer.from(recibido), Buffer.from(esperado));
-  if (bearerValido) return true;
-
-  // El programador del servidor continúa usando Bearer. Un administrador con
-  // sesión válida puede sincronizar desde el panel sin conocer ese secreto.
-  return Boolean(await obtenerSesionAdmin());
-}
-
 function modoValido(valor: unknown): valor is ModoSincronizacion {
   return valor === "recuperar" || valor === "prueba" || valor === "diaria" || valor === "en-vivo" || valor === "catalogo" || valor === "selecciones" || valor === "planteles" || valor === "internacional" || valor === "detalles" || valor === "jugadores" || valor === "historico" || valor === "paraguay";
 }
 
 export async function POST(request: Request) {
-  if (!(await autorizado(request))) {
+  if (!(await autorizadoOperativo(request))) {
     return Response.json({ error: "No autorizado." }, { status: 401 });
   }
 
