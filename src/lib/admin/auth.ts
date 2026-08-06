@@ -48,6 +48,14 @@ export async function consumirTiempoDeVerificacion(password: string) {
 export async function crearSesionAdmin(usuarioId: string) {
   const token = randomBytes(32).toString("base64url");
   const expiraEn = new Date(Date.now() + DURACION_SESION_MS);
+
+  // Las sesiones vencidas de este usuario se descartan aca, ademas de la
+  // limpieza periodica: asi la tabla no acumula una fila por cada ingreso
+  // aunque el trabajo de retencion no llegue a ejecutarse.
+  await db.sesionAdmin.deleteMany({
+    where: { usuarioId, expiraEn: { lt: new Date() } },
+  });
+
   await db.sesionAdmin.create({
     data: { usuarioId, tokenHash: hashToken(token), expiraEn },
   });

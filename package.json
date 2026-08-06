@@ -12,6 +12,8 @@
     "db:seed": "prisma db seed",
     "db:prepare-api": "prisma db push",
     "db:migrate:mysql": "prisma generate --config prisma.sqlite.config.ts && node scripts/migrar-sqlite-a-mysql.mjs",
+    "db:limpiar": "node --env-file=.env.local scripts/limpiar-datos-operativos.mjs",
+    "db:limpiar:simular": "node --env-file=.env.local scripts/limpiar-datos-operativos.mjs --simular",
     "db:respaldar": "node --env-file=.env.local scripts/respaldar-mysql.mjs",
     "db:respaldar:verificar": "node --env-file=.env.local scripts/respaldar-mysql.mjs --verificar",
     "db:importar-copa-2026": "node --env-file=.env.local --experimental-strip-types scripts/importar-copa-paraguay-2026.mjs",
