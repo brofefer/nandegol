@@ -24,6 +24,9 @@ export function IntegrationTester({ ligas, temporadaInicial }: { ligas: Liga[]; 
   const [ligaId, setLigaId] = useState("todas");
   const [temporada, setTemporada] = useState(String(temporadaInicial));
   const [cargando, setCargando] = useState(false);
+  // Desactivado por defecto: forzar descarta el cache vigente y cada operacion
+  // vuelve a gastar cuota de la API aunque el dato ya este guardado.
+  const [forzar, setForzar] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [detalles, setDetalles] = useState<string[]>([]);
   const [error, setError] = useState(false);
@@ -50,7 +53,7 @@ export function IntegrationTester({ ligas, temporadaInicial }: { ligas: Liga[]; 
             ? Number(ligaId)
             : undefined,
           temporada: Number(temporada),
-          forzar: true,
+          forzar,
         }),
       });
       const tipoContenido = respuesta.headers.get("content-type") ?? "";
@@ -144,11 +147,34 @@ export function IntegrationTester({ ligas, temporadaInicial }: { ligas: Liga[]; 
       <p className="text-xs text-slate-500">
         {DESCRIPCIONES_MODO[modo] ?? "Sincroniza el recurso seleccionado respetando la cuota disponible."}
       </p>
-      {mensaje && (
-        <p className={`rounded-md px-3 py-2 text-sm font-bold ${error ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>
-          {mensaje}
-        </p>
-      )}
+      <label className="flex items-start gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={forzar}
+          onChange={(event) => setForzar(event.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-red-700"
+        />
+        <span>
+          <strong className="font-bold">Ignorar el caché y volver a descargar</strong>
+          <span className="block text-xs text-slate-500">
+            Solo si sospechás que el dato guardado quedó mal. Descarta el caché vigente y vuelve a
+            consumir cuota de la API, incluso para lo que ya está al día.
+          </span>
+        </span>
+      </label>
+      {/* El resultado llega despues de la peticion, asi que se anuncia por
+          aria-live: sin eso un lector de pantalla no informa que termino. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={
+          mensaje
+            ? `rounded-md px-3 py-2 text-sm font-bold ${error ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`
+            : "sr-only"
+        }
+      >
+        {mensaje ?? (cargando ? "Sincronizando." : "")}
+      </p>
       {detalles.length > 0 && (
         <div className="max-h-64 overflow-y-auto rounded-md border border-slate-200 bg-slate-50 p-3">
           <p className="mb-2 text-xs font-black uppercase text-slate-500">Detalle de ejecución</p>
