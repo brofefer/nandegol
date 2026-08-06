@@ -129,11 +129,7 @@ export default async function AdminTablaPage({ searchParams }: { searchParams: P
             {tabla.standings.length > 0 ? (
               <StandingsTable standings={tabla.standings} />
             ) : (
-              <p className="p-6 text-center text-slate-500">
-                {tabla.partidosFinalizados > 0
-                  ? `Hay ${tabla.partidosFinalizados} partido(s) finalizado(s), pero ninguno de sus clubes está en el catálogo normalizado. Sincronizá el catálogo de la competición para poder calcular la tabla.`
-                  : "No hay partidos finalizados en esta competición."}
-              </p>
+              <p className="p-6 text-center text-slate-500">No hay partidos finalizados en esta competición.</p>
             )}
           </Card>
         </>
