@@ -19,7 +19,7 @@ const PIXELES_MAXIMOS = 50_000_000;
  * archivo, asi que no prueba nada: basta con renombrar un script a .png para
  * que llegue como image/png.
  */
-function detectarFormato(datos: Buffer): Formato | null {
+export function detectarFormato(datos: Buffer): Formato | null {
   if (datos.length < 12) return null;
 
   if (datos[0] === 0xff && datos[1] === 0xd8 && datos[2] === 0xff) return "jpg";

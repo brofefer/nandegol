@@ -5,6 +5,7 @@ import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Filter, RotateCcw
 import { FixtureList } from "@/components/matches/FixtureList";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { Button } from "@/components/ui/button";
+import { formatearFecha } from "@/lib/fecha-hora";
 import { obtenerLigaClausura } from "@/lib/sports-data/api-football/config";
 import { obtenerClubes, obtenerCompeticionesDisponibles, obtenerPartidos, obtenerTemporadasDisponibles } from "@/lib/sports-data/provider";
 import type { Match } from "@/types/match";
@@ -34,15 +35,11 @@ function coincideEstado(partido: Match, estado?: string) {
 }
 
 function fechaParaguay() {
-  const partes = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Asuncion",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const valor = (tipo: Intl.DateTimeFormatPartTypes) =>
-    partes.find((parte) => parte.type === tipo)?.value ?? "";
-  return `${valor("year")}-${valor("month")}-${valor("day")}`;
+  // Se reutiliza la utilidad del proyecto en lugar de formatear con la zona
+  // IANA: el tzdata del runtime puede no incluir la abolicion del horario de
+  // verano en Paraguay y devolver un dia corrido cerca de la medianoche.
+  const [dia, mes, anio] = formatearFecha(new Date()).split("-");
+  return `${anio}-${mes}-${dia}`;
 }
 
 function diaUtc(fecha: string) {
