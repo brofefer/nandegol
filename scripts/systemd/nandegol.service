@@ -1,0 +1,22 @@
+[Unit]
+Description=Nandegol (Next.js)
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+Type=simple
+User=nandegol
+WorkingDirectory=/srv/nandegol
+EnvironmentFile=/srv/nandegol/.env.production
+ExecStart=/usr/bin/npm run start
+Restart=always
+RestartSec=5
+# El proceso web no necesita escribir fuera de su directorio ni de uploads.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/nandegol/.next /srv/nandegol/public/uploads
+
+[Install]
+WantedBy=multi-user.target

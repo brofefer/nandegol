@@ -1,0 +1,12 @@
+[Unit]
+Description=Nandegol - respaldo diario
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+# Si la VPS estaba apagada a esa hora, el respaldo corre al arrancar en lugar de
+# saltearse el dia.
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

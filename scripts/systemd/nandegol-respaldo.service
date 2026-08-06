@@ -1,0 +1,13 @@
+[Unit]
+Description=Nandegol - respaldo
+
+[Service]
+Type=oneshot
+User=nandegol
+WorkingDirectory=/srv/nandegol
+EnvironmentFile=/srv/nandegol/.env.production
+ExecStart=/usr/bin/node scripts/respaldar-mysql.mjs
+NoNewPrivileges=true
+PrivateTmp=true
+# El respaldo escribe en su directorio; la limpieza no escribe archivos.
+ReadWritePaths=/srv/nandegol/prisma/backups

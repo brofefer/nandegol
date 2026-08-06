@@ -1,0 +1,12 @@
+[Unit]
+Description=Nandegol - vivo cada 15sec
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15sec
+# Evita que varios timers arranquen exactamente juntos.
+RandomizedDelaySec=5s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

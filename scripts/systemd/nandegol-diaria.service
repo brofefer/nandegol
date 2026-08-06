@@ -1,0 +1,13 @@
+[Unit]
+Description=Nandegol - diaria
+After=nandegol.service
+Requires=nandegol.service
+
+[Service]
+Type=oneshot
+User=nandegol
+WorkingDirectory=/srv/nandegol
+EnvironmentFile=/srv/nandegol/.env.production
+ExecStart=/usr/bin/node scripts/procesar-ciclo-diario.mjs
+NoNewPrivileges=true
+PrivateTmp=true
