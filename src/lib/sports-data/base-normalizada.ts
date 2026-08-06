@@ -2,6 +2,7 @@ import "server-only";
 
 import type { AjustePartidoExterno, PartidoExterno } from "@prisma/client";
 import { db } from "@/lib/db";
+import { fechaYHoraParaguay } from "@/lib/fecha-hora";
 import { slugify } from "@/lib/slugify";
 import {
   idClubApi,
@@ -24,14 +25,18 @@ export function normalizarPartidoPersistido(partido: PartidoConAjuste): Match {
   const ajuste = partido.ajusteEditorial;
   const fechaHora = ajuste?.fechaHora ?? partido.fechaHora;
   const marcador = leerMarcadorPersistido(partido.datosMarcador);
+  // Se convierte a hora paraguaya en lugar de recortar la cadena guardada: los
+  // ajustes editoriales se guardan en UTC, y recortarlos mostraba tres horas de
+  // mas.
+  const enParaguay = fechaYHoraParaguay(fechaHora);
   return {
     id: `api-football-partido-${partido.externoId}`,
     competitionId: `api-football-liga-${partido.competicionExternoId}`,
     competitionName: partido.competicionNombre,
     round: numeroFecha(partido.ronda),
     roundName: partido.ronda ?? undefined,
-    date: fechaHora.slice(0, 10),
-    time: marcador.horaConfirmada === false ? "" : fechaHora.slice(11, 16),
+    date: enParaguay.fecha,
+    time: marcador.horaConfirmada === false ? "" : enParaguay.hora,
     stadium: ajuste?.estadio ?? partido.estadio ?? "Estadio a confirmar",
     homeTeamId: idClubApi(partido.localExternoId, partido.localNombre),
     awayTeamId: idClubApi(partido.visitanteExternoId, partido.visitanteNombre),

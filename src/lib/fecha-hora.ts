@@ -66,6 +66,48 @@ export function formatearHoraParaguay(fecha: string | Date) {
   return `${hora}:${minuto}`;
 }
 
+/**
+ * Fecha y hora paraguayas por separado, listas para los DTO publicos.
+ *
+ * Antes cada consumidor resolvia esto por su cuenta: unos recortaban la cadena
+ * guardada y otros la convertian, con lo cual el mismo partido se mostraba con
+ * horas distintas segun de donde viniera el dato.
+ */
+export function fechaYHoraParaguay(fecha: string | Date) {
+  const valor = comoFecha(fecha);
+  if (!valor) return { fecha: "", hora: "" };
+  const { anio, mes, dia, hora, minuto } = partesParaguay(valor);
+  return { fecha: `${anio}-${mes}-${dia}`, hora: `${hora}:${minuto}` };
+}
+
+/**
+ * Convierte a un instante UTC lo que entrega API-Football.
+ *
+ * API-Football responde la hora local de la zona pedida, pero con el desfase que
+ * cree vigente: para America/Asuncion devuelve -04:00, un horario de verano que
+ * Paraguay ya no aplica. La parte local es correcta; la etiqueta no. Por eso se
+ * toma la hora tal como viene y se le aplica el desfase real de -03:00.
+ *
+ * Las cadenas ya expresadas en UTC (terminan en Z) se respetan sin tocar: son
+ * instantes absolutos, no horas locales mal etiquetadas.
+ */
+export function instanteDesdeApiFootball(cadena: string) {
+  const valor = cadena.trim();
+  if (/Z$/i.test(valor)) {
+    const enUtc = new Date(valor);
+    return Number.isNaN(enUtc.getTime()) ? null : enUtc;
+  }
+
+  const partes = valor.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  if (!partes) {
+    const suelto = new Date(valor);
+    return Number.isNaN(suelto.getTime()) ? null : suelto;
+  }
+
+  const [, anio, mes, dia, hora, minuto] = partes;
+  return new Date(`${anio}-${mes}-${dia}T${hora}:${minuto}:00${DESFASE_HORARIO_PARAGUAY.replace("UTC", "")}`);
+}
+
 // datetime-local exige YYYY-MM-DDTHH:mm aunque la fecha visible use DD-MM-YYYY.
 export function valorFechaHoraLocalParaguay(fecha: Date | null) {
   if (!fecha) return "";

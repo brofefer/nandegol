@@ -1,6 +1,14 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import { instanteDesdeApiFootball } from "@/lib/fecha-hora";
+import {
+  ESTADOS_EN_JUEGO,
+  HORAS_PREPARACION_DIARIA,
+  faseDePartido,
+  resumirVentanas,
+  type FasePartido,
+} from "@/lib/sports-data/api-football/ventanas";
 import { obtenerSnapshot, guardarSnapshot } from "@/lib/sports-data/api-football/cache";
 import { consultarApiFootball, consultarEstadoCuenta, ErrorApiFootball } from "@/lib/sports-data/api-football/cliente";
 import {
@@ -333,7 +341,10 @@ async function guardarPartidos(respuestas: FixtureApi[]) {
         competicionPais: item.league.country,
         temporada: item.league.season,
         ronda: item.league.round,
-        fechaHora: item.fixture.date,
+        // Se guarda el instante en UTC: la API responde la hora local con un
+        // desfase que ya no rige en Paraguay, y mezclar formatos hacia que el
+        // mismo partido se leyera con horas distintas segun el consumidor.
+        fechaHora: (instanteDesdeApiFootball(item.fixture.date) ?? new Date(item.fixture.date)).toISOString(),
         zonaHoraria: item.fixture.timezone,
         arbitro: item.fixture.referee,
         estadioExternoId: item.fixture.venue?.id,
@@ -360,7 +371,10 @@ async function guardarPartidos(respuestas: FixtureApi[]) {
         competicionPais: item.league.country,
         temporada: item.league.season,
         ronda: item.league.round,
-        fechaHora: item.fixture.date,
+        // Se guarda el instante en UTC: la API responde la hora local con un
+        // desfase que ya no rige en Paraguay, y mezclar formatos hacia que el
+        // mismo partido se leyera con horas distintas segun el consumidor.
+        fechaHora: (instanteDesdeApiFootball(item.fixture.date) ?? new Date(item.fixture.date)).toISOString(),
         zonaHoraria: item.fixture.timezone,
         arbitro: item.fixture.referee,
         estadioExternoId: item.fixture.venue?.id,
@@ -383,23 +397,65 @@ async function guardarPartidos(respuestas: FixtureApi[]) {
   }
 }
 
-async function obtenerVentanaMarcadorEnVivo() {
+/**
+ * Clasifica los partidos cercanos segun lo que corresponde hacer con ellos.
+ *
+ * El filtro por fecha va en la consulta y no en memoria: el minuto a minuto se
+ * ejecuta cada pocos segundos, y traer la tabla completa de partidos en cada
+ * pasada es trabajo puro para descartar casi todo.
+ */
+async function obtenerVentanaOperativa() {
   const idsLigas = LIGAS_API_FOOTBALL.map((liga) => liga.id);
+  const ahora = Date.now();
+
+  // fechaHora se guarda como texto y con dos formatos distintos (con desfase
+  // explicito los importados, en UTC los cargados a mano), asi que comparar
+  // cadenas completas no es fiable. Se acota por el prefijo de fecha, que si es
+  // comparable en ambos, y el descarte fino lo hace faseDePartido.
+  const dia = (desplazamientoMs: number) =>
+    new Date(ahora + desplazamientoMs).toISOString().slice(0, 10);
+  const desde = dia(-36 * 60 * 60_000);
+  const hasta = dia(36 * 60 * 60_000);
+
   const partidos = await db.partidoExterno.findMany({
-    where: { competicionExternoId: { in: idsLigas } },
+    where: {
+      competicionExternoId: { in: idsLigas },
+      OR: [
+        // Un partido marcado en curso se considera aunque su horario quede
+        // fuera del rango, por si la API arrastra un estado desactualizado.
+        { estado: { in: [...ESTADOS_EN_JUEGO] } },
+        { fechaHora: { gte: desde, lte: `${hasta}T99` } },
+      ],
+    },
     include: { ajusteEditorial: true },
     orderBy: { fechaHora: "asc" },
   });
-  const ahora = Date.now();
-  const estadosActivos = new Set(["1H", "HT", "2H", "ET", "BT", "P", "INT", "LIVE"]);
-  const candidatos = partidos.filter((partido) => {
-    const estado = partido.ajusteEditorial?.estado ?? partido.estado;
-    if (estadosActivos.has(estado)) return true;
-    if (estado !== "NS" && estado !== "TBD") return false;
-    const inicio = new Date(partido.ajusteEditorial?.fechaHora ?? partido.fechaHora).getTime();
-    return Number.isFinite(inicio) && ahora >= inicio - 60 * 60_000 && ahora <= inicio + 3.5 * 60 * 60_000;
-  });
-  return { habilitada: candidatos.length > 0, candidatos, partidos, estadosActivos };
+
+  const clasificados = partidos.map((partido) => ({
+    partido,
+    fase: faseDePartido({
+      estado: partido.ajusteEditorial?.estado ?? partido.estado,
+      inicio: partido.ajusteEditorial?.fechaHora ?? partido.fechaHora,
+      ahora,
+    }),
+  }));
+
+  const resumen = resumirVentanas(clasificados.map((item) => item.fase));
+  const de = (fase: FasePartido) => clasificados.filter((item) => item.fase === fase).map((item) => item.partido);
+
+  return {
+    ...resumen,
+    // El minuto a minuto solo opera con partidos en juego o en ventana de
+    // alineaciones; los meramente programados los atiende el ciclo diario.
+    habilitada: resumen.activa,
+    candidatos: [...de("en-juego"), ...de("alineaciones")],
+    enVentanaAlineaciones: de("alineaciones"),
+    partidosProgramados: de("programado"),
+    // Lista completa de la ventana. La usa el minuto a minuto para detectar los
+    // partidos que desaparecieron de /fixtures?live= y cerrar su estado.
+    partidos,
+    estadosActivos: ESTADOS_EN_JUEGO,
+  };
 }
 
 async function obtenerCoberturaGuardada(ligaId: number, temporada: number) {
@@ -1173,13 +1229,17 @@ export async function sincronizarApiFootball({
   };
 
   try {
-    const ventanaEnVivo = modo === "en-vivo"
-      ? await obtenerVentanaMarcadorEnVivo()
+    const ventanaEnVivo = modo === "en-vivo" || modo === "diaria"
+      ? await obtenerVentanaOperativa()
       : null;
 
     // Fuera de la ventana prepartido ni siquiera consultamos /status. Así una
     // tarea programada cada minuto no genera tráfico innecesario durante el día.
-    if (!ventanaEnVivo || ventanaEnVivo.habilitada) {
+    const hayQueOperar = ventanaEnVivo === null
+      || ventanaEnVivo.habilitada
+      || (modo === "diaria" && ventanaEnVivo.fase !== "inactiva");
+
+    if (hayQueOperar) {
       const cuenta = await consultarEstadoCuenta();
       contexto.solicitudesRestantes = cuenta.restantes;
       contexto.detalles.push(`plan=${cuenta.plan}; limite=${cuenta.limite ?? "desconocido"}`);
@@ -1365,6 +1425,67 @@ export async function sincronizarApiFootball({
         forzar,
         CONFIGURACION_API_FOOTBALL.reservaSolicitudes,
       );
+    } else if (modo === "diaria") {
+      // El ciclo diario se guia por el fixture y no por el calendario: si no hay
+      // partidos cerca no hay nada que refrescar. Antes este modo caia en la
+      // rama final y sincronizaba todas las competiciones a ciegas, con el costo
+      // de un sync completo aunque no se jugara nada.
+      const ventana = ventanaEnVivo!;
+
+      if (ventana.fase === "inactiva") {
+        contexto.detalles.push(
+          `diaria: sin partidos en las proximas ${HORAS_PREPARACION_DIARIA} h ni en curso; no se consumio cuota.`,
+        );
+      } else {
+        // Solo las competiciones que tienen partidos cerca. Refrescar el resto
+        // gasta cuota en ligas que no van a cambiar hoy.
+        const competiciones = [
+          ...new Set(
+            [...ventana.candidatos, ...ventana.partidosProgramados].map(
+              (partido) => partido.competicionExternoId,
+            ),
+          ),
+        ];
+
+        contexto.detalles.push(
+          `diaria: fase ${ventana.fase}; ${ventana.enJuego} en juego, ` +
+            `${ventana.alineaciones} en ventana de alineaciones, ${ventana.programados} programado(s); ` +
+            `${competiciones.length} competicion(es) a refrescar.`,
+        );
+
+        for (const id of competiciones) {
+          await sincronizarLiga(
+            id,
+            temporada,
+            contexto,
+            forzar,
+            CONFIGURACION_API_FOOTBALL.reservaSolicitudes,
+          );
+        }
+
+        // Con partidos en juego o a punto de empezar, el ciclo diario tambien
+        // trae alineaciones y detalles: es la transicion hacia el minuto a
+        // minuto, para que el primer sondeo no arranque sin datos.
+        if (ventana.habilitada && ventana.candidatos.length > 0) {
+          const ids = ventana.candidatos.map((partido) => partido.externoId);
+          const detalles: FixtureApi[] = [];
+          for (let indice = 0; indice < ids.length; indice += 20) {
+            const lote = ids.slice(indice, indice + 20).join("-");
+            const respuesta = await descargarRecurso<FixtureApi>({
+              contexto,
+              recurso: "detalle-partidos",
+              endpoint: "fixtures",
+              parametrosApi: { ids: lote, timezone: CONFIGURACION_API_FOOTBALL.zonaHoraria },
+              parametrosCache: { ids: lote, diaria: "si" },
+              forzar: true,
+              reserva: CONFIGURACION_API_FOOTBALL.reservaSolicitudes,
+            });
+            detalles.push(...(respuesta?.response ?? []));
+          }
+          await guardarPartidos(detalles);
+          await sincronizarDetallesEnVivo(detalles, contexto, ventana.alineaciones > 0);
+        }
+      }
     } else if (modo === "historico") {
       await sincronizarHistoricoParaguay(
         contexto,
