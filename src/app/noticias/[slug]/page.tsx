@@ -6,8 +6,10 @@ import { NewsCard } from "@/components/news/NewsCard";
 import { ShareButtons } from "@/components/news/ShareButtons";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { Badge } from "@/components/ui/badge";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { obtenerNoticiaPublicada, obtenerNoticiasPublicadas } from "@/lib/news";
 import { formatearFecha } from "@/lib/fecha-hora";
+import { urlAbsoluta } from "@/lib/sitio";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -19,6 +21,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: article.title,
     description: article.excerpt,
     authors: [{ name: article.author }],
+    // Canonical explicito: la nota es alcanzable desde varias secciones y sin
+    // esto los buscadores eligen por su cuenta cual es la version principal.
+    alternates: { canonical: `/noticias/${slug}` },
     openGraph: { title: article.title, description: article.excerpt, images: [article.imageUrl], type: "article", publishedTime: article.publishedAt },
     twitter: { card: "summary_large_image", title: article.title, description: article.excerpt, images: [article.imageUrl] },
   };
@@ -31,8 +36,28 @@ export default async function ArticlePage({ params }: Props) {
   const news = await obtenerNoticiasPublicadas();
   const related = news.filter((item) => item.slug !== slug).slice(0, 3);
 
+  const datosEstructurados = {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    headline: article.title,
+    description: article.excerpt,
+    image: [article.imageUrl.startsWith("http") ? article.imageUrl : urlAbsoluta(article.imageUrl)],
+    datePublished: article.publishedAt,
+    dateModified: article.publishedAt,
+    author: [{ "@type": "Person", name: article.author }],
+    publisher: {
+      "@type": "Organization",
+      name: "Ñandegol",
+      logo: { "@type": "ImageObject", url: urlAbsoluta("/brand/nandegol-logo.png") },
+    },
+    articleSection: article.category,
+    inLanguage: "es-PY",
+    mainEntityOfPage: { "@type": "WebPage", "@id": urlAbsoluta(`/noticias/${slug}`) },
+  };
+
   return (
     <SiteShell>
+      <JsonLd datos={datosEstructurados} />
       <article className="mx-auto max-w-4xl px-4 py-8">
         <header>
           <div className="text-sm font-bold text-slate-500">Inicio / Noticias / {article.category}</div>

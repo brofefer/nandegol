@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { urlSitio } from "@/lib/sitio";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,7 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://nandegol.local"),
+  // Sale de NANDEGOL_BASE_URL: con un dominio fijo, las URLs canonicas y las
+  // de Open Graph apuntan al lugar equivocado en produccion.
+  metadataBase: new URL(urlSitio()),
   title: {
     default: "Ñandegol | Fútbol paraguayo al instante",
     template: "%s | Ñandegol",
