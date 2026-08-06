@@ -3,12 +3,15 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { IntegrationTester } from "@/components/admin/IntegrationTester";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { requerirPermiso } from "@/lib/admin/auth";
+import { estimarCostoModos } from "@/lib/sports-data/api-football/costo-modos";
 import { obtenerEstadoIntegracion } from "@/lib/sports-data/api-football/estado";
 
 export const dynamic = "force-dynamic";
 
 export default async function IntegracionPage() {
-  const estado = await obtenerEstadoIntegracion();
+  await requerirPermiso("integracion.ejecutar");
+  const [estado, costos] = await Promise.all([obtenerEstadoIntegracion(), estimarCostoModos()]);
   const ultima = estado.ejecuciones[0];
 
   return (
@@ -33,7 +36,12 @@ export default async function IntegracionPage() {
       <Card className="mt-6 p-5">
         <h2 className="text-lg font-black">Ejecutar sincronización</h2>
         <p className="mb-4 mt-1 text-sm text-slate-600">Usa “Recuperar partidos recientes” cuando el servidor haya estado apagado. Puede actualizar todas las competiciones nacionales, revisar los clubes paraguayos en torneos internacionales y completar los detalles de los últimos diez días.</p>
-        <IntegrationTester ligas={estado.ligas} temporadaInicial={estado.temporada} />
+        <IntegrationTester
+          ligas={estado.ligas}
+          temporadaInicial={estado.temporada}
+          costos={costos}
+          cuotaRestante={ultima?.solicitudesRestantes ?? null}
+        />
       </Card>
 
       <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

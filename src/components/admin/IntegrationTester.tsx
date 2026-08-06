@@ -1,13 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Liga = { id: number; nombre: string };
+
+type CostoModo = {
+  modo: string;
+  ejecuciones: number;
+  ejecucionesCorrectas: number;
+  promedioConsultas: number | null;
+  maximoConsultas: number | null;
+  estimacionConfiable: boolean;
+};
+
+// Por encima de este costo estimado se exige confirmacion. La cuota de
+// API-Football es diaria: gastarla por error deja el sitio sin actualizaciones
+// el resto del dia.
+const CONSULTAS_PARA_CONFIRMAR = 100;
 
 const DESCRIPCIONES_MODO: Record<string, string> = {
   recuperar: "Importa el fixture disponible, actualiza marcadores y recupera los detalles recientes.",
@@ -17,9 +31,20 @@ const DESCRIPCIONES_MODO: Record<string, string> = {
   "en-vivo": "Actualiza marcadores y detalles de los encuentros que están en ventana de juego.",
 };
 
-export function IntegrationTester({ ligas, temporadaInicial }: { ligas: Liga[]; temporadaInicial: number }) {
+export function IntegrationTester({
+  ligas,
+  temporadaInicial,
+  costos,
+  cuotaRestante,
+}: {
+  ligas: Liga[];
+  temporadaInicial: number;
+  costos: Record<string, CostoModo>;
+  cuotaRestante: number | null;
+}) {
   const router = useRouter();
   const [modo, setModo] = useState("recuperar");
+  const [confirmado, setConfirmado] = useState(false);
   const clausura = ligas.find((liga) => /clausura/i.test(liga.nombre));
   const [ligaId, setLigaId] = useState("todas");
   const [temporada, setTemporada] = useState(String(temporadaInicial));
@@ -31,8 +56,20 @@ export function IntegrationTester({ ligas, temporadaInicial }: { ligas: Liga[]; 
   const [detalles, setDetalles] = useState<string[]>([]);
   const [error, setError] = useState(false);
 
+  const costo = costos[modo];
+  const estimado = costo?.promedioConsultas ?? null;
+  // Sin historial no hay estimacion, y eso tambien obliga a confirmar: se estaria
+  // ejecutando una operacion cuyo costo nadie midio.
+  const requiereConfirmacion =
+    !costo?.estimacionConfiable || (estimado !== null && estimado >= CONSULTAS_PARA_CONFIRMAR);
+  const excedeCuota =
+    cuotaRestante !== null && costo?.maximoConsultas !== null && costo?.maximoConsultas !== undefined
+      ? costo.maximoConsultas > cuotaRestante
+      : false;
+
   function cambiarModo(nuevoModo: string) {
     setModo(nuevoModo);
+    setConfirmado(false);
     if (nuevoModo === "prueba" && ligaId === "todas") {
       setLigaId(String(clausura?.id ?? ligas[0]?.id ?? 252));
     }
@@ -90,6 +127,9 @@ export function IntegrationTester({ ligas, temporadaInicial }: { ligas: Liga[]; 
       setMensaje(err instanceof Error ? err.message : "Error desconocido.");
     } finally {
       setCargando(false);
+      // Se exige confirmar de nuevo: un segundo clic no deberia repetir una
+      // operacion costosa sin que el usuario lo decida otra vez.
+      setConfirmado(false);
     }
   }
 
@@ -139,7 +179,11 @@ export function IntegrationTester({ ligas, temporadaInicial }: { ligas: Liga[]; 
             </SelectContent>
           </Select>
         </Campo>
-        <Button onClick={sincronizar} disabled={cargando} className="md:min-w-36">
+        <Button
+          onClick={sincronizar}
+          disabled={cargando || (requiereConfirmacion && !confirmado)}
+          className="md:min-w-36"
+        >
           <RefreshCw className={`h-4 w-4 ${cargando ? "animate-spin" : ""}`} />
           {cargando ? "Sincronizando" : "Sincronizar"}
         </Button>
@@ -162,6 +206,50 @@ export function IntegrationTester({ ligas, temporadaInicial }: { ligas: Liga[]; 
           </span>
         </span>
       </label>
+
+      <div className="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm">
+        <p className="font-black text-slate-900">Costo estimado</p>
+        {costo?.estimacionConfiable ? (
+          <p className="mt-1 text-slate-700">
+            Las {costo.ejecucionesCorrectas} ejecución(es) correcta(s) de esta operación gastaron{" "}
+            <strong>{estimado} consultas en promedio</strong> y hasta {costo.maximoConsultas} en el
+            peor caso.
+            {cuotaRestante !== null && <> Cuota restante en la última medición: {cuotaRestante}.</>}
+          </p>
+        ) : (
+          <p className="mt-1 text-amber-900">
+            <strong>Sin estimación.</strong> Esta operación no tiene ninguna ejecución correcta
+            registrada, así que nadie midió cuánta cuota consume. Conviene probarla cuando quede
+            bastante cuota disponible en el día.
+          </p>
+        )}
+
+        {excedeCuota && (
+          <p className="mt-2 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 font-bold text-red-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            En su peor caso esta operación necesita más consultas que la cuota restante. Puede quedar
+            a mitad de camino.
+          </p>
+        )}
+
+        {requiereConfirmacion && (
+          <label className="mt-3 flex items-start gap-2 font-semibold text-slate-800">
+            <input
+              type="checkbox"
+              checked={confirmado}
+              onChange={(event) => setConfirmado(event.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-red-700"
+            />
+            <span>
+              Entiendo el costo y quiero ejecutarla
+              <span className="block text-xs font-normal text-slate-500">
+                La cuota de API-Football es diaria: si se agota, el sitio deja de actualizarse hasta
+                mañana.
+              </span>
+            </span>
+          </label>
+        )}
+      </div>
       {/* El resultado llega despues de la peticion, asi que se anuncia por
           aria-live: sin eso un lector de pantalla no informa que termino. */}
       <p
