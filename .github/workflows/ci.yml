@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Un push nuevo sobre la misma rama cancela la corrida anterior: no tiene
+# sentido esperar el resultado de un commit ya superado.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+
+    services:
+      # Se levanta MySQL aunque las pruebas actuales no lo necesiten, para poder
+      # aplicar las migraciones sobre una base vacia. Ese paso es el que detecta
+      # que el historial de migraciones dejo de reproducir el esquema real, que
+      # es un problema que no se ve corriendo la aplicacion.
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: nandegol_ci
+          MYSQL_DATABASE: nandegol
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -unandegol_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: mysql://root:nandegol_ci@127.0.0.1:3306/nandegol
+      # El build no consulta la API; la clave se declara para que la
+      # configuracion no aborte por faltar.
+      APISPORTS_KEY: clave-de-integracion-continua
+      APISPORTS_SYNC_SECRET: secreto-de-integracion-continua-32c
+      NANDEGOL_BASE_URL: http://localhost:3000
+      SPORTS_DATA_PROVIDER: auto
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # npm ci respeta el lockfile: si package.json y package-lock.json quedaron
+      # desalineados, falla aca en lugar de instalar versiones distintas a las
+      # verificadas.
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar avisos de seguridad
+        run: npm audit --audit-level=high
+
+      - name: Generar cliente de Prisma
+        run: npx prisma generate
+
+      - name: Validar el esquema
+        run: npx prisma validate
+
+      - name: Aplicar migraciones sobre una base vacia
+        run: npx prisma migrate deploy
+
+      - name: Preparar base para la comprobacion de drift
+        # En base aparte: Prisma reinicia la base que recibe como shadow, y
+        # apuntarla a la principal borraria lo que acaba de migrarse.
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -uroot -pnandegol_ci \
+            -e "CREATE DATABASE nandegol_shadow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+      - name: Comprobar que las migraciones reproducen el esquema
+        # Si reproducir las migraciones no da el mismo esquema que
+        # schema.prisma, hay drift: migrate deploy dejaria de servir para
+        # desplegar y habria que reconciliar antes.
+        #
+        # Esta comprobacion no se puede reproducir en Windows: alli MySQL usa
+        # lower_case_table_names=1 y guarda las tablas en minusculas, con lo cual
+        # el diff informa una diferencia de mayusculas que no existe en Linux.
+        # Ver docs/despliegue-vps.md.
+        run: |
+          npx prisma migrate diff \
+            --from-migrations ./prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url "mysql://root:nandegol_ci@127.0.0.1:3306/nandegol_shadow" \
+            --exit-code
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tipos
+        run: npx tsc --noEmit
+
+      - name: Pruebas
+        run: npm test
+
+      - name: Build de produccion
+        run: npm run build
