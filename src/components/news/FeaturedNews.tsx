@@ -1,12 +1,12 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { ArrowUpRight, MessageCircle } from "lucide-react";
 import { motion } from "motion/react";
 import { Badge } from "@/components/ui/badge";
 import type { NewsArticle } from "@/types/news";
 import { formatearFecha } from "@/lib/fecha-hora";
+import { ImagenNoticia } from "@/components/news/ImagenNoticia";
 
 export function FeaturedNews({ article }: { article: NewsArticle }) {
   return (
@@ -19,7 +19,12 @@ export function FeaturedNews({ article }: { article: NewsArticle }) {
     >
       <Link href={`/noticias/${article.slug}`} className="group relative grid md:grid-cols-[1.35fr_1fr]">
         <div className="shine-mask relative aspect-[4/3] overflow-hidden md:aspect-auto md:min-h-[400px]">
-          <img src={article.imageUrl} alt={article.title} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+          <ImagenNoticia
+            src={article.imageUrl}
+            alt={article.title}
+            prioridad
+            sizes="(min-width: 768px) 58vw, 100vw"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent md:bg-gradient-to-r md:from-transparent md:to-slate-950/40" />
           <div className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-[10px] font-black uppercase text-slate-950 backdrop-blur sm:left-4 sm:top-4 sm:text-xs">
             Portada

@@ -84,9 +84,16 @@ a {
   to { opacity: 0; transform: translateX(24px); }
 }
 
+/* Quien pidio menos movimiento no deberia recibir ninguna animacion, no solo las
+   de los paneles. Se anulan transiciones, animaciones y el desplazamiento suave;
+   los estados finales se mantienen porque animation-fill-mode sigue vigente. */
 @media (prefers-reduced-motion: reduce) {
-  .sheet-overlay,
-  .sheet-content {
+  *,
+  *::before,
+  *::after {
     animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }

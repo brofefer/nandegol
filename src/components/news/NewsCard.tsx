@@ -1,12 +1,12 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { motion } from "motion/react";
 import { Badge } from "@/components/ui/badge";
 import type { NewsArticle } from "@/types/news";
 import { formatearFecha } from "@/lib/fecha-hora";
+import { ImagenNoticia } from "@/components/news/ImagenNoticia";
 
 export function NewsCard({
   article,
@@ -34,7 +34,11 @@ export function NewsCard({
         }`}
       >
         <div className={`${home ? "min-h-32 sm:aspect-[16/10] sm:min-h-0" : compact ? "aspect-[16/9]" : "aspect-[4/3]"} shine-mask relative overflow-hidden`}>
-          <img src={article.imageUrl} alt={article.title} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+          <ImagenNoticia
+            src={article.imageUrl}
+            alt={article.title}
+            sizes={home ? "(min-width: 640px) 33vw, 120px" : "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"}
+          />
           <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-red-700 via-amber-400 to-blue-800 opacity-0 transition group-hover:opacity-100" />
         </div>
         <div className={home ? "min-w-0 p-3 sm:p-4" : "p-4"}>
