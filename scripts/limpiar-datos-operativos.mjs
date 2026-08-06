@@ -23,6 +23,9 @@ const DIAS_EJECUCIONES_VACIAS = 2;
 // Las que si hicieron trabajo son evidencia util para investigar problemas.
 const DIAS_EJECUCIONES = 90;
 const DIAS_INTENTOS_ACCESO = 30;
+// Los trabajos ya terminados solo sirven para revisar lo reciente; los que
+// siguen pendientes o en curso nunca se borran.
+const DIAS_TRABAJOS_TERMINADOS = 14;
 
 const simular = process.argv.includes("--simular");
 const db = new PrismaClient({ datasourceUrl: urlAplicacion() });
@@ -60,6 +63,14 @@ const tareas = [
     nombre: `intentos de acceso de mas de ${DIAS_INTENTOS_ACCESO} dias`,
     modelo: db.intentoAcceso,
     donde: { creadoEn: { lt: hace(DIAS_INTENTOS_ACCESO) } },
+  },
+  {
+    nombre: `trabajos terminados de mas de ${DIAS_TRABAJOS_TERMINADOS} dias`,
+    modelo: db.trabajoSincronizacion,
+    donde: {
+      estado: { in: ["COMPLETO", "PARCIAL", "FALLIDO", "CANCELADO"] },
+      creadoEn: { lt: hace(DIAS_TRABAJOS_TERMINADOS) },
+    },
   },
 ];
 

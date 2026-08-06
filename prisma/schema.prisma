@@ -398,6 +398,40 @@ model CacheApi {
 }
 
 // Bitacora resumida para impedir ejecuciones duplicadas y auditar el consumo.
+// Cola de sincronizacion. Un trabajo por competicion y temporada, de modo que
+// una recuperacion larga se divida en unidades que se reintentan por separado:
+// si una falla, las demas ya hechas no se repiten. Esa granularidad es el
+// checkpoint, y evita depender de que una peticion HTTP sobreviva al trabajo
+// completo.
+model TrabajoSincronizacion {
+  id        String  @id @default(cuid())
+  // Agrupa los trabajos encolados en una misma operacion, para poder informar
+  // el progreso del conjunto.
+  lote      String
+  modo      String
+  ligaId    Int?
+  temporada Int?
+  forzar    Boolean @default(false)
+
+  estado      String @default("PENDIENTE")
+  orden       Int    @default(0)
+  intentos    Int    @default(0)
+  maxIntentos Int    @default(3)
+
+  solicitudesRealizadas Int     @default(0)
+  recursosActualizados  Int     @default(0)
+  error                 String? @db.Text
+
+  creadoEn      DateTime  @default(now())
+  iniciadoEn    DateTime?
+  finalizadoEn  DateTime?
+  actualizadoEn DateTime  @updatedAt
+
+  @@index([estado, orden, creadoEn])
+  @@index([lote])
+  @@index([creadoEn])
+}
+
 // Bloqueo global de sincronizacion. Una sola fila con clave fija: adquirir es
 // insertarla y liberar es borrarla, de modo que dos procesos simultaneos no
 // puedan tomarla los dos. El latido permite distinguir una sincronizacion larga

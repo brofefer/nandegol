@@ -1,9 +1,11 @@
 import { AlertTriangle, CheckCircle2, Database, KeyRound, Radio } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { ColaSincronizacion } from "@/components/admin/ColaSincronizacion";
 import { IntegrationTester } from "@/components/admin/IntegrationTester";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { requerirPermiso } from "@/lib/admin/auth";
+import { obtenerEstadoCola } from "@/lib/sports-data/api-football/cola";
 import { estimarCostoModos } from "@/lib/sports-data/api-football/costo-modos";
 import { obtenerEstadoIntegracion } from "@/lib/sports-data/api-football/estado";
 
@@ -11,7 +13,11 @@ export const dynamic = "force-dynamic";
 
 export default async function IntegracionPage() {
   await requerirPermiso("integracion.ejecutar");
-  const [estado, costos] = await Promise.all([obtenerEstadoIntegracion(), estimarCostoModos()]);
+  const [estado, costos, cola] = await Promise.all([
+    obtenerEstadoIntegracion(),
+    estimarCostoModos(),
+    obtenerEstadoCola(),
+  ]);
   const ultima = estado.ejecuciones[0];
 
   return (
@@ -43,6 +49,8 @@ export default async function IntegracionPage() {
           cuotaRestante={ultima?.solicitudesRestantes ?? null}
         />
       </Card>
+
+      <ColaSincronizacion lotes={cola.lotes} trabajos={cola.trabajos} />
 
       <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Metrica titulo="Competiciones" valor={estado.catalogo.competiciones} />
