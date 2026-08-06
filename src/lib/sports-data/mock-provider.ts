@@ -1,8 +1,13 @@
 import { clubs } from "@/data/clubs";
 import { matches } from "@/data/matches";
 import { players } from "@/data/players";
-import { standings } from "@/data/standings";
+import { calcularTabla } from "@/lib/standings";
 import { calculatePlayerStats } from "@/lib/stats";
+
+// Se calcula aca en lugar de importar una tabla pregenerada: asi el proveedor
+// simulado usa el mismo calculo que el resto del sistema y no una copia
+// congelada que puede quedar desalineada.
+const standings = calcularTabla(matches, clubs);
 
 // Este proveedor usa datos simulados de TypeScript.
 // Más adelante puede ser reemplazado por un proveedor que consulte una API,

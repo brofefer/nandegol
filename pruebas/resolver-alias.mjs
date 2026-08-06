@@ -17,7 +17,17 @@ const RAIZ_SRC = resolverRuta("src");
 // que se prueban las formas habituales.
 const CANDIDATOS = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"];
 
+// Next resuelve estos marcadores internamente y no existen como paquetes, asi
+// que fuera del bundler hay que neutralizarlos. Son solo una senal para el
+// compilador; no aportan comportamiento que probar.
+const MARCADORES = new Set(["server-only", "client-only"]);
+const MODULO_VACIO = "data:text/javascript,export{}";
+
 export function resolve(especificador, contexto, siguiente) {
+  if (MARCADORES.has(especificador)) {
+    return { url: MODULO_VACIO, shortCircuit: true };
+  }
+
   if (!especificador.startsWith("@/")) return siguiente(especificador, contexto);
 
   const base = resolverRuta(RAIZ_SRC, especificador.slice(2));

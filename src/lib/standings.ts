@@ -80,6 +80,11 @@ export function sortStandings(standings: Standing[], clubs: Club[] = []) {
 export function calculateStandings(matches: Match[], clubs: Club[]) {
   return matches
     .filter((match) => match.status === "finished")
+    // El orden cronologico es obligatorio: lastFive se arma agregando cada
+    // resultado al frente, asi que con la entrada desordenada la racha sale
+    // invertida y el primer resultado mostrado no es el ultimo partido jugado.
+    // Los partidos llegan de la base sin garantia de orden.
+    .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))
     .reduce((table, match) => updateStandingsAfterMatch(match, table, clubs), createEmptyStandings(clubs));
 }
 
