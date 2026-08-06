@@ -610,3 +610,184 @@ export async function restablecerEquipoImportado(formData: FormData) {
   revalidatePath("/tabla");
   revalidatePath("/estadisticas");
 }
+
+// ---------------------------------------------------------------------------
+// Catalogo local: fixture, jugadores y mercado cargados a mano.
+//
+// Estos modelos solo permitian crear, con lo cual un error de carga quedaba
+// fijo. Cada operacion deja registro en CambioEditorial, igual que las
+// correcciones sobre datos importados.
+// ---------------------------------------------------------------------------
+
+async function registrarCambio(
+  usuarioId: string,
+  entidad: string,
+  entidadId: string,
+  accion: string,
+  motivo: string,
+  datosAntes?: unknown,
+  datosDespues?: unknown,
+) {
+  await db.cambioEditorial.create({
+    data: {
+      usuarioId,
+      entidad,
+      entidadId,
+      accion,
+      motivo,
+      datosAntes: datosAntes ? JSON.stringify(datosAntes) : null,
+      datosDespues: datosDespues ? JSON.stringify(datosDespues) : null,
+    },
+  });
+}
+
+export async function actualizarPartidoLocal(formData: FormData) {
+  const usuario = await requerirPermiso("partidos.ajustar");
+  const partidoId = texto(formData, "partidoId");
+  const anterior = await db.partido.findUnique({ where: { id: partidoId } });
+  if (!anterior) throw new Error("No se encontró el partido.");
+
+  const datos = {
+    competicionId: texto(formData, "competicionId") || anterior.competicionId,
+    fechaNumero: Number(texto(formData, "fechaNumero")) || anterior.fechaNumero,
+    dia: texto(formData, "dia") || anterior.dia,
+    hora: texto(formData, "hora") || anterior.hora,
+    estadio: texto(formData, "estadio") || anterior.estadio,
+    localId: texto(formData, "localId") || anterior.localId,
+    visitanteId: texto(formData, "visitanteId") || anterior.visitanteId,
+    estado: texto(formData, "estado") || anterior.estado,
+    golesLocal: numeroOpcional(formData, "golesLocal"),
+    golesVisitante: numeroOpcional(formData, "golesVisitante"),
+  };
+
+  if (datos.localId === datos.visitanteId) {
+    throw new Error("Un club no puede enfrentarse a sí mismo.");
+  }
+
+  await db.partido.update({ where: { id: partidoId }, data: datos });
+  await registrarCambio(usuario.id, "PARTIDO_LOCAL", partidoId, "EDITAR", "Partido local actualizado.", anterior, datos);
+
+  revalidatePath("/admin/fixture");
+  revalidatePath("/partidos");
+  revalidatePath("/tabla");
+}
+
+export async function eliminarPartidoLocal(formData: FormData) {
+  const usuario = await requerirPermiso("partidos.crear");
+  const partidoId = texto(formData, "partidoId");
+  const partido = await db.partido.findUnique({ where: { id: partidoId } });
+  if (!partido) return;
+
+  await db.$transaction([
+    db.partido.delete({ where: { id: partidoId } }),
+    db.cambioEditorial.create({
+      data: {
+        usuarioId: usuario.id,
+        entidad: "PARTIDO_LOCAL",
+        entidadId: partidoId,
+        accion: "ELIMINAR",
+        motivo: "Partido local eliminado desde el panel.",
+        datosAntes: JSON.stringify(partido),
+      },
+    }),
+  ]);
+
+  revalidatePath("/admin/fixture");
+  revalidatePath("/partidos");
+  revalidatePath("/tabla");
+}
+
+export async function actualizarJugador(formData: FormData) {
+  const usuario = await requerirPermiso("jugadores.crear");
+  const jugadorId = texto(formData, "jugadorId");
+  const anterior = await db.jugador.findUnique({ where: { id: jugadorId } });
+  if (!anterior) throw new Error("No se encontró el jugador.");
+
+  const nombre = texto(formData, "nombre") || anterior.nombre;
+  const datos = {
+    nombre,
+    slug: texto(formData, "slug") || slugify(nombre),
+    clubId: texto(formData, "clubId") || anterior.clubId,
+    posicion: texto(formData, "posicion") || anterior.posicion,
+    nacionalidad: texto(formData, "nacionalidad") || anterior.nacionalidad,
+    fechaNacimiento: texto(formData, "fechaNacimiento") || null,
+    numeroCamiseta: numeroOpcional(formData, "numeroCamiseta"),
+    fotoUrl: texto(formData, "fotoUrl") || null,
+    activo: formData.get("activo") === "on",
+  };
+
+  await db.jugador.update({ where: { id: jugadorId }, data: datos });
+  await registrarCambio(usuario.id, "JUGADOR_LOCAL", jugadorId, "EDITAR", "Jugador local actualizado.", anterior, datos);
+
+  revalidatePath("/admin/jugadores");
+}
+
+export async function eliminarJugador(formData: FormData) {
+  const usuario = await requerirPermiso("jugadores.crear");
+  const jugadorId = texto(formData, "jugadorId");
+  const jugador = await db.jugador.findUnique({ where: { id: jugadorId } });
+  if (!jugador) return;
+
+  await db.$transaction([
+    db.jugador.delete({ where: { id: jugadorId } }),
+    db.cambioEditorial.create({
+      data: {
+        usuarioId: usuario.id,
+        entidad: "JUGADOR_LOCAL",
+        entidadId: jugadorId,
+        accion: "ELIMINAR",
+        motivo: "Jugador local eliminado desde el panel.",
+        datosAntes: JSON.stringify(jugador),
+      },
+    }),
+  ]);
+
+  revalidatePath("/admin/jugadores");
+}
+
+export async function actualizarTransferencia(formData: FormData) {
+  const usuario = await requerirPermiso("mercado.crear");
+  const transferenciaId = texto(formData, "transferenciaId");
+  const anterior = await db.transferencia.findUnique({ where: { id: transferenciaId } });
+  if (!anterior) throw new Error("No se encontró la transferencia.");
+
+  const datos = {
+    jugadorNombre: texto(formData, "jugadorNombre") || anterior.jugadorNombre,
+    clubOrigenId: texto(formData, "clubOrigenId") || null,
+    clubDestinoId: texto(formData, "clubDestinoId") || null,
+    tipo: texto(formData, "tipo") || anterior.tipo,
+    estado: texto(formData, "estado") || anterior.estado,
+    fecha: texto(formData, "fecha") || anterior.fecha,
+    fuente: texto(formData, "fuente") || anterior.fuente,
+  };
+
+  await db.transferencia.update({ where: { id: transferenciaId }, data: datos });
+  await registrarCambio(usuario.id, "TRANSFERENCIA_LOCAL", transferenciaId, "EDITAR", "Transferencia local actualizada.", anterior, datos);
+
+  revalidatePath("/admin/mercado");
+  revalidatePath("/mercado");
+}
+
+export async function eliminarTransferencia(formData: FormData) {
+  const usuario = await requerirPermiso("mercado.crear");
+  const transferenciaId = texto(formData, "transferenciaId");
+  const transferencia = await db.transferencia.findUnique({ where: { id: transferenciaId } });
+  if (!transferencia) return;
+
+  await db.$transaction([
+    db.transferencia.delete({ where: { id: transferenciaId } }),
+    db.cambioEditorial.create({
+      data: {
+        usuarioId: usuario.id,
+        entidad: "TRANSFERENCIA_LOCAL",
+        entidadId: transferenciaId,
+        accion: "ELIMINAR",
+        motivo: "Transferencia local eliminada desde el panel.",
+        datosAntes: JSON.stringify(transferencia),
+      },
+    }),
+  ]);
+
+  revalidatePath("/admin/mercado");
+  revalidatePath("/mercado");
+}
