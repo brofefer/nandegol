@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { ClubCard } from "@/components/clubs/ClubCard";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { obtenerClubes, obtenerTabla } from "@/lib/sports-data/provider";
@@ -6,6 +7,7 @@ import { obtenerClubes, obtenerTabla } from "@/lib/sports-data/provider";
 export const metadata: Metadata = { title: "Clubes", description: "Clubes de la Copa de Primera paraguaya." };
 
 export default async function ClubesPage() {
+  await connection();
   const clubes = await obtenerClubes();
   const tabla = await obtenerTabla();
 

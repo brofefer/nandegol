@@ -4,7 +4,7 @@ const esProduccion = process.env.NODE_ENV === "production";
 
 /**
  * CSP en modo report-only. Las fuentes se autoalojan via next/font, asi que el
- * unico origen externo es el de los escudos.
+ * hay origenes externos para los escudos y Google Analytics cuando se acepta.
  *
  * Sigue haciendo falta 'unsafe-inline' porque Next inyecta scripts y estilos en
  * linea. Para eliminarlo hay que generar un nonce por peticion desde proxy.ts,
@@ -13,11 +13,11 @@ const esProduccion = process.env.NODE_ENV === "production";
  */
 const politicaCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'" + (esProduccion ? "" : " 'unsafe-eval'"),
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com" + (esProduccion ? "" : " 'unsafe-eval'"),
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://media.api-sports.io",
+  "img-src 'self' data: blob: https://media.api-sports.io https://*.google-analytics.com https://www.googletagmanager.com",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' https://*.google-analytics.com https://www.googletagmanager.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

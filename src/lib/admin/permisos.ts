@@ -23,6 +23,7 @@ export const PERMISOS = [
   "alineaciones.gestionar",
   "integracion.ejecutar",
   "usuarios.gestionar",
+  "publicidad.gestionar",
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];

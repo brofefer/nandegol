@@ -9,6 +9,8 @@ import { db } from "@/lib/db";
 import { obtenerNoticiasPublicadas } from "@/lib/news";
 import { slugify } from "@/lib/slugify";
 import { normalizarPartidoPersistido } from "@/lib/sports-data/base-normalizada";
+import { nombreEquipo } from "@/lib/sports-data/nombres-equipos";
+import { escudoEquipo } from "@/lib/sports-data/escudo-equipo";
 import type { Club } from "@/types/club";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -27,7 +29,8 @@ async function buscarClub(slug: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const club = await buscarClub((await params).slug);
-  return { title: club?.nombre ?? "Club", description: `Plantel y partidos de ${club?.nombre ?? "club"} en Ñandegol.` };
+  const nombre = club ? nombreEquipo(club.externoId, club.nombre) : "Club";
+  return { title: nombre, description: `Plantel y partidos de ${nombre} en Ñandegol.` };
 }
 
 export default async function ClubPage({ params }: Props) {
@@ -36,12 +39,12 @@ export default async function ClubPage({ params }: Props) {
   const ajuste = equipo.ajusteEditorial;
   const club: Club = {
     id: equipo.id,
-    name: equipo.nombre,
+    name: nombreEquipo(equipo.externoId, equipo.nombre),
     slug: slugify(equipo.nombre),
     city: ajuste?.ciudad ?? equipo.ciudad ?? "Paraguay",
     stadium: ajuste?.estadio ?? equipo.estadio ?? "A confirmar",
     coach: ajuste?.sinEntrenador ? "Sin entrenador confirmado" : ajuste?.entrenador?.nombre ?? equipo.entrenadores[0]?.entrenador.nombre ?? "A confirmar",
-    logoUrl: ajuste?.logoUrl ?? equipo.logoUrl ?? undefined,
+    logoUrl: escudoEquipo(ajuste?.logoUrl, equipo.logoUrl),
     colors: ["#061d38", "#d4af37"],
     active: equipo.activo,
   };

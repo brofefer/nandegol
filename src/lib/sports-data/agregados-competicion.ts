@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { slugify } from "@/lib/slugify";
 import { calcularTabla } from "@/lib/standings";
 import { idClubApi } from "@/lib/sports-data/api-football/normalizadores";
+import { nombreEquipo } from "@/lib/sports-data/nombres-equipos";
 import type { EventoFixtureApi } from "@/lib/sports-data/api-football/types";
 import {
   obtenerClubesNormalizados,
@@ -98,7 +99,8 @@ export async function obtenerRankingsDesdeEventos({
       const jugadorId = evento.player?.id;
       const jugadorNombre = evento.player?.name;
       const clubExternoId = evento.team?.id;
-      const clubNombre = evento.team?.name;
+      const nombreOriginal = evento.team?.name;
+      const clubNombre = nombreOriginal && nombreEquipo(clubExternoId, nombreOriginal);
       if (!jugadorId || !jugadorNombre || !clubExternoId || !clubNombre) continue;
 
       const playerId = idJugadorApi(jugadorId);

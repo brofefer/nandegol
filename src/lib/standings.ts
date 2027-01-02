@@ -46,9 +46,9 @@ export function createEmptyStandings(clubs: Club[]): Standing[] {
 }
 
 export function updateStandingsAfterMatch(match: Match, standings: Standing[], clubs: Club[] = []): Standing[] {
-  // Solo los partidos finalizados con marcador válido deben modificar la tabla.
-  // Esto evita que un partido programado o suspendido altere posiciones.
-  if (match.status !== "finished" || match.homeScore === null || match.awayScore === null) {
+  // Incluye adjudicaciones y walkovers únicamente cuando tienen marcador.
+  // Un partido programado o suspendido nunca altera posiciones.
+  if (!(["finished", "awarded", "walkover"] as Match["status"][]).includes(match.status) || match.homeScore === null || match.awayScore === null) {
     return sortStandings(standings, clubs);
   }
 
@@ -79,7 +79,7 @@ export function sortStandings(standings: Standing[], clubs: Club[] = []) {
 
 export function calculateStandings(matches: Match[], clubs: Club[]) {
   return matches
-    .filter((match) => match.status === "finished")
+    .filter((match) => (["finished", "awarded", "walkover"] as Match["status"][]).includes(match.status))
     // El orden cronologico es obligatorio: lastFive se arma agregando cada
     // resultado al frente, asi que con la entrada desordenada la racha sale
     // invertida y el primer resultado mostrado no es el ultimo partido jugado.

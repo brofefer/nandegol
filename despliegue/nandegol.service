@@ -1,0 +1,22 @@
+[Unit]
+Description=Ñandegol web
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=nandegol
+Group=nandegol
+WorkingDirectory=/var/www/nandegol
+EnvironmentFile=/var/www/nandegol/.env.production
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /var/www/nandegol/node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4300
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/nandegol/.next/cache /var/www/nandegol/public/uploads
+
+[Install]
+WantedBy=multi-user.target

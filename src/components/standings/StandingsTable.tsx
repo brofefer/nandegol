@@ -1,7 +1,6 @@
 import Image from "next/image";
 import { Shield } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { StandingsLegend } from "@/components/standings/StandingsLegend";
 import { ResponsiveTableView } from "@/components/tables/ResponsiveTableView";
 import { clubById } from "@/data/clubs";
 import type { Standing } from "@/types/standing";
@@ -38,7 +37,6 @@ function CompleteStandingsTable({ standings, compact = false }: { standings: Sta
               return (
                 <TableRow key={row.clubId} className="group border-slate-100 hover:bg-slate-50/70">
                   <TableCell className="relative w-12 text-center font-bold text-slate-500">
-                    <span className={`absolute inset-y-2 left-0 w-0.5 ${colorZona(row.position)}`} />
                     {row.position}
                   </TableCell>
                   <TableCell className="sticky left-0 z-10 min-w-52 bg-white font-bold text-slate-800 group-hover:bg-slate-50">
@@ -66,7 +64,6 @@ function CompleteStandingsTable({ standings, compact = false }: { standings: Sta
           </TableBody>
         </Table>
       </div>
-      {!compact && <div className="border-t border-slate-100 px-4 pb-4"><StandingsLegend /></div>}
     </div>
   );
 }
@@ -90,7 +87,6 @@ function SummaryStandingsTable({ standings }: { standings: Standing[] }) {
             return (
               <TableRow key={row.clubId}>
                 <TableCell className="relative px-2 text-center font-bold text-slate-500">
-                  <span className={`absolute inset-y-2 left-0 w-0.5 ${colorZona(row.position)}`} />
                   {row.position}
                 </TableCell>
                 <TableCell className="min-w-0 px-2">
@@ -109,20 +105,12 @@ function SummaryStandingsTable({ standings }: { standings: Standing[] }) {
           })}
         </TableBody>
       </Table>
-      <div className="border-t border-slate-100 px-3 pb-3"><StandingsLegend /></div>
     </div>
   );
 }
 
 function Dato({ children }: { children: React.ReactNode }) {
   return <TableCell className="text-center text-sm tabular-nums text-slate-600">{children}</TableCell>;
-}
-
-function colorZona(posicion: number) {
-  if (posicion <= 4) return "bg-blue-600";
-  if (posicion <= 8) return "bg-emerald-500";
-  if (posicion >= 11) return "bg-red-600";
-  return "bg-transparent";
 }
 
 function LastFive({ results }: { results: Standing["lastFive"] }) {

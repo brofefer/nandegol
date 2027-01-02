@@ -6,14 +6,17 @@ import { Button } from "@/components/ui/button";
 import { AssistantsTable } from "@/components/stats/AssistantsTable";
 import { CardsTable } from "@/components/stats/CardsTable";
 import { GoalkeepersTable } from "@/components/stats/GoalkeepersTable";
-import { TeamRankingTable, TopScorersTable } from "@/components/stats/TopScorersTable";
+import { TopScorersTable } from "@/components/stats/TopScorersTable";
 import { ActualizadorDeportivo } from "@/components/sports/ActualizadorDeportivo";
+import { TablaAcumulativa, TablaPromedios } from "@/components/stats/TablasAnuales";
+import { obtenerTablasAnuales } from "@/lib/sports-data/tablas-anuales";
+import { obtenerEstadisticasArqueros } from "@/lib/sports-data/arqueros";
 import { LIGAS_API_FOOTBALL, obtenerLigaClausura } from "@/lib/sports-data/api-football/config";
-import { obtenerArqueros, obtenerAsistidores, obtenerGoleadores, obtenerTabla, obtenerTarjetas, obtenerTemporadasDisponibles } from "@/lib/sports-data/provider";
+import { obtenerAsistidores, obtenerGoleadores, obtenerTarjetas, obtenerTemporadasDisponibles } from "@/lib/sports-data/provider";
 
 export const metadata: Metadata = { title: "Estadísticas", description: "Goleadores, asistentes, tarjetas y arqueros del torneo." };
 
-type ParametrosEstadisticas = Promise<{ temporada?: string; liga?: string }>;
+type ParametrosEstadisticas = Promise<{ temporada?: string; liga?: string; vista?: string }>;
 
 export default async function EstadisticasPage({ searchParams }: { searchParams: ParametrosEstadisticas }) {
   const parametros = await searchParams;
@@ -28,8 +31,11 @@ export default async function EstadisticasPage({ searchParams }: { searchParams:
     : ligasDisponibles.includes(clausura.id) ? clausura.id : ligasDisponibles[0] ?? clausura.id;
   const liga = LIGAS_API_FOOTBALL.find((item) => item.id === ligaId) ?? clausura;
   const consulta = { temporada, ligaId };
-  const [goleadores, asistidores, tarjetas, arqueros, tabla] = await Promise.all([
-    obtenerGoleadores(consulta), obtenerAsistidores(consulta), obtenerTarjetas(consulta), obtenerArqueros(consulta), obtenerTabla(consulta),
+  const vistas = ["goles", "asistencias", "tarjetas", "arqueros", "acumulativa", "promedios"];
+  const vista = parametros.vista && vistas.includes(parametros.vista) ? parametros.vista : "goles";
+  const [goleadores, asistidores, tarjetas, arqueros, tablasAnuales] = await Promise.all([
+    obtenerGoleadores(consulta), obtenerAsistidores(consulta), obtenerTarjetas(consulta), obtenerEstadisticasArqueros(ligaId, temporada),
+    obtenerTablasAnuales(temporada),
   ]);
 
   return (
@@ -53,10 +59,10 @@ export default async function EstadisticasPage({ searchParams }: { searchParams:
           </form>
         </div>
 
-        <Tabs defaultValue="goles">
+        <Tabs key={`${temporada}-${ligaId}-${vista}`} defaultValue={vista}>
           <div className="overflow-x-auto border-b border-slate-200">
             <TabsList className="h-auto min-w-max rounded-none bg-transparent p-0">
-              {[['goles','Goleadores'],['asistencias','Asistidores'],['tarjetas','Tarjetas'],['arqueros','Arqueros'],['equipos-goles','Ataques'],['equipos-defensa','Defensas']].map(([valor, etiqueta]) => (
+              {[['goles','Goleadores'],['asistencias','Asistidores'],['tarjetas','Tarjetas'],['arqueros','Arqueros'],['acumulativa','Acumulativa'],['promedios','Promedios']].map(([valor, etiqueta]) => (
                 <TabsTrigger key={valor} value={valor} className="rounded-none border-b-2 border-transparent px-4 py-3 data-[state=active]:border-red-700 data-[state=active]:bg-transparent data-[state=active]:shadow-none">{etiqueta}</TabsTrigger>
               ))}
             </TabsList>
@@ -79,9 +85,9 @@ export default async function EstadisticasPage({ searchParams }: { searchParams:
               <TabsContent value="rojas" className="mt-0"><CardsTable stats={tarjetas} tipo="redCards" /></TabsContent>
             </Tabs>
           </TabsContent>
-          <TabsContent value="arqueros"><GoalkeepersTable stats={arqueros} /></TabsContent>
-          <TabsContent value="equipos-goles"><TeamRankingTable rows={tabla} metric="goalsFor" label="Goles" /></TabsContent>
-          <TabsContent value="equipos-defensa"><TeamRankingTable rows={tabla} metric="goalsAgainst" label="Goles recibidos" inverse /></TabsContent>
+          <TabsContent value="arqueros"><GoalkeepersTable datos={arqueros} /></TabsContent>
+          <TabsContent value="acumulativa"><TablaAcumulativa tablas={tablasAnuales} temporada={temporada} /></TabsContent>
+          <TabsContent value="promedios"><TablaPromedios tablas={tablasAnuales} temporada={temporada} /></TabsContent>
         </Tabs>
       </section>
     </SiteShell>

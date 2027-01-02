@@ -37,7 +37,7 @@ export function detectarFormato(datos: Buffer): Formato | null {
 
 async function guardarImagen(
   archivo: File,
-  subcarpeta: "noticias" | "clubes",
+  subcarpeta: "noticias" | "clubes" | "publicidad",
   limite: number,
   ladoMaximo: number,
 ) {
@@ -94,6 +94,19 @@ export async function guardarImagenNoticia(archivo: File) {
 
 export async function guardarImagenClub(archivo: File) {
   return guardarImagen(archivo, "clubes", 2 * 1024 * 1024, 512);
+}
+
+export async function guardarImagenPublicidad(archivo: File) {
+  const ruta = await guardarImagen(archivo, "publicidad", 2 * 1024 * 1024, 2400);
+  return ruta.replace("/uploads/publicidad/", "/api/publicidad/imagen/");
+}
+
+export async function eliminarImagenPublicidad(ruta: string) {
+  const nombre = ruta.match(/^\/api\/publicidad\/imagen\/([a-f0-9-]+\.(?:jpg|png|webp|avif))$/)?.[1];
+  if (!nombre) return;
+  await unlink(path.join(process.cwd(), "public", "uploads", "publicidad", nombre)).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+  });
 }
 
 export function validarUrlImagen(valor: string) {

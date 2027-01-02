@@ -3,7 +3,6 @@ import { ResponsiveTableView } from "@/components/tables/ResponsiveTableView";
 import { clubById } from "@/data/clubs";
 import { playerById } from "@/data/players";
 import type { EstadisticaJugador } from "@/lib/sports-data/types";
-import type { Standing } from "@/types/standing";
 
 export type PlayerStat = EstadisticaJugador;
 
@@ -51,15 +50,3 @@ export function StatsTable({ rows, metric, label, extra }: { rows: PlayerStat[];
   return <ResponsiveTableView summary={summary} complete={complete} />;
 }
 
-export function TeamRankingTable({ rows, metric, label, inverse = false }: { rows: Standing[]; metric: "goalsFor" | "goalsAgainst"; label: string; inverse?: boolean }) {
-  const ordenados = [...rows].sort((a, b) => inverse ? a[metric] - b[metric] : b[metric] - a[metric]);
-
-  return (
-    <div className="overflow-x-auto border-y border-slate-200 bg-white md:rounded-md md:border">
-      <Table>
-        <TableHeader><TableRow className="bg-slate-50"><TableHead>#</TableHead><TableHead>Equipo</TableHead><TableHead className="text-center">PJ</TableHead><TableHead className="text-center">{label}</TableHead></TableRow></TableHeader>
-        <TableBody>{ordenados.map((equipo, index) => <TableRow key={equipo.clubId} className="hover:bg-slate-50"><TableCell className="font-bold text-slate-400">{index + 1}</TableCell><TableCell className="font-bold text-slate-900">{equipo.clubName ?? clubById.get(equipo.clubId)?.name ?? equipo.clubId}</TableCell><TableCell className="text-center">{equipo.played}</TableCell><TableCell className="text-center text-base font-black">{equipo[metric]}</TableCell></TableRow>)}</TableBody>
-      </Table>
-    </div>
-  );
-}

@@ -1,5 +1,6 @@
 import { clubs as clubesSimulados } from "@/data/clubs";
 import { slugify } from "@/lib/slugify";
+import { nombreEquipo } from "@/lib/sports-data/nombres-equipos";
 import type { EstadisticaJugador } from "@/lib/sports-data/types";
 import type {
   EquipoApi,
@@ -112,8 +113,8 @@ export function normalizarPartidos(fixtures: FixtureApi[]): Match[] {
     stadium: item.fixture.venue?.name ?? "Estadio a confirmar",
     homeTeamId: idClubApi(item.teams.home.id, item.teams.home.name),
     awayTeamId: idClubApi(item.teams.away.id, item.teams.away.name),
-    homeTeamName: item.teams.home.name,
-    awayTeamName: item.teams.away.name,
+    homeTeamName: nombreEquipo(item.teams.home.id, item.teams.home.name),
+    awayTeamName: nombreEquipo(item.teams.away.id, item.teams.away.name),
     homeTeamLogoUrl: item.teams.home.logo,
     awayTeamLogoUrl: item.teams.away.logo,
     homeScore: item.goals.home ?? null,
@@ -135,7 +136,7 @@ function normalizarUltimosCinco(formulario: string | null | undefined): Standing
 function normalizarFilaTabla(fila: FilaTablaApi): Standing {
   return {
     clubId: idClubApi(fila.team.id, fila.team.name),
-    clubName: fila.team.name,
+    clubName: nombreEquipo(fila.team.id, fila.team.name),
     clubLogoUrl: fila.team.logo,
     position: fila.rank,
     played: fila.all.played,
@@ -165,7 +166,7 @@ export function normalizarClubes(equipos: EquipoApi[]): Club[] {
     const id = idClubApi(item.team.id, item.team.name);
     return {
       id,
-      name: item.team.name,
+      name: nombreEquipo(item.team.id, item.team.name),
       slug: editorial?.slug ?? slugify(item.team.name),
       city: item.venue?.city ?? editorial?.city ?? "Paraguay",
       stadium: item.venue?.name ?? editorial?.stadium ?? "A confirmar",
@@ -212,7 +213,7 @@ export function normalizarRankingJugadores(respuestas: JugadorRankingApi[]) {
       playerId,
       clubId,
       playerName: item.player.name,
-      clubName: registro.team.name,
+      clubName: nombreEquipo(registro.team.id, registro.team.name),
       position: posicion,
       photoUrl: item.player.photo,
       goals: goles,

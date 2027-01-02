@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Filter } from "lucide-react";
 import { SiteShell } from "@/components/layout/SiteShell";
 import { StandingsTable } from "@/components/standings/StandingsTable";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { LIGAS_API_FOOTBALL, obtenerLigaClausura } from "@/lib/sports-data/api-football/config";
 import { obtenerTabla, obtenerTemporadasDisponibles } from "@/lib/sports-data/provider";
 
-export const metadata: Metadata = { title: "Tabla de posiciones", description: "Tabla de posiciones con zonas de copas y descenso." };
+export const metadata: Metadata = { title: "Tabla de posiciones", description: "Tabla de posiciones del torneo seleccionado." };
 
 type ParametrosTabla = Promise<{ temporada?: string; liga?: string }>;
 
@@ -48,6 +49,7 @@ export default async function TablaPage({ searchParams }: { searchParams: Parame
           </form>
         </div>
         <StandingsTable standings={tabla} />
+        <p className="mt-4 text-sm text-slate-500">Esta tabla corresponde al torneo seleccionado. Los cupos internacionales dependen de la <Link className="font-bold text-red-700 underline" href={`/estadisticas?temporada=${temporada}&vista=acumulativa`}>acumulativa anual</Link>, los títulos de liga y la Copa Paraguay; el descenso se determina por <Link className="font-bold text-red-700 underline" href={`/estadisticas?temporada=${temporada}&vista=promedios`}>promedios</Link>.</p>
       </section>
     </SiteShell>
   );

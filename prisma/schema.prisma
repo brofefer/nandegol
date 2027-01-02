@@ -570,3 +570,42 @@ model CambioEditorial {
   @@index([entidad, entidadId, createdAt])
   @@index([usuarioId, createdAt])
 }
+
+// Tablas creadas por scripts/publicidad/crear-tablas.sql; consultas mediante SQL parametrizado.
+model PublicidadCampana {
+  id                String @id @db.VarChar(36)
+  nombre            String @db.VarChar(160)
+  anunciante        String @db.VarChar(160)
+  ubicacion         String @db.VarChar(40)
+  destino           String @db.Text
+  imagenEscritorio  String @db.VarChar(255)
+  imagenMovil       String? @db.VarChar(255)
+  inicio            DateTime @db.DateTime(3)
+  fin               DateTime @db.DateTime(3)
+  activa            Boolean @default(false)
+  creadaEn          DateTime @default(now()) @db.DateTime(3)
+  actualizadaEn     DateTime @default(now()) @db.DateTime(3)
+  estadisticas      PublicidadEstadisticaDiaria[]
+  espacios          PublicidadUbicacion[]
+  @@index([ubicacion, activa, inicio, fin])
+}
+
+model PublicidadEstadisticaDiaria {
+  campanaId String @db.VarChar(36)
+  fecha DateTime @db.Date
+  cargas Int @default(0) @db.UnsignedInt
+  visibles Int @default(0) @db.UnsignedInt
+  clics Int @default(0) @db.UnsignedInt
+  campana PublicidadCampana @relation(fields: [campanaId], references: [id], onDelete: Cascade)
+  @@id([campanaId, fecha])
+}
+
+model PublicidadUbicacion {
+  campanaId String @db.VarChar(36)
+  ubicacion String @db.VarChar(40)
+  imagenEscritorio String @db.VarChar(255)
+  imagenMovil String? @db.VarChar(255)
+  campana PublicidadCampana @relation(fields: [campanaId], references: [id], onDelete: Cascade)
+  @@id([campanaId, ubicacion])
+  @@index([ubicacion])
+}

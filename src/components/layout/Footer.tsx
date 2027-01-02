@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { BotonPreferenciasAnalytics } from "@/components/analytics/AnalyticsConsent";
 
 export function Footer() {
   return (
@@ -27,6 +28,8 @@ export function Footer() {
         <div className="grid gap-2 text-sm">
           <strong>Ñandegol</strong>
           <Link href="/contacto">Contacto</Link>
+          <Link href="/privacidad">Privacidad y medición</Link>
+          <BotonPreferenciasAnalytics />
         </div>
       </div>
     </footer>

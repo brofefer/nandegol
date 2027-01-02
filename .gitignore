@@ -15,6 +15,8 @@
 
 # next.js
 /.next/
+/.next-*/
+/.respaldos/
 /out/
 
 # production
@@ -43,6 +45,7 @@ yarn-error.log*
 !.env.example
 
 # local database
+nandegol.sql
 prisma/dev.db
 prisma/dev.db-journal
 prisma/backups/

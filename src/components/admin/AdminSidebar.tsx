@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, CalendarDays, DatabaseZap, Home, Newspaper, Shield, Trophy, Users, WalletCards } from "lucide-react";
+import { BarChart3, CalendarDays, DatabaseZap, Home, Megaphone, Newspaper, Shield, Trophy, Users, WalletCards } from "lucide-react";
 import { permisosDeRol, type Permiso } from "@/lib/admin/permisos";
 
 // Cada seccion declara el permiso que la habilita. El Dashboard no pide ninguno
@@ -7,6 +7,7 @@ import { permisosDeRol, type Permiso } from "@/lib/admin/permisos";
 const SECCIONES = [
   ["Dashboard", "/admin", Home, null],
   ["Noticias", "/admin/noticias", Newspaper, "noticias.crear"],
+  ["Publicidad", "/admin/publicidad", Megaphone, "publicidad.gestionar"],
   ["Partidos", "/admin/partidos", Trophy, "partidos.ajustar"],
   ["Fixture", "/admin/fixture", CalendarDays, "partidos.crear"],
   ["Tabla", "/admin/tabla", BarChart3, "partidos.ajustar"],

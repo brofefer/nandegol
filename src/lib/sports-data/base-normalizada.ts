@@ -4,6 +4,9 @@ import type { AjustePartidoExterno, PartidoExterno } from "@prisma/client";
 import { db } from "@/lib/db";
 import { fechaYHoraParaguay } from "@/lib/fecha-hora";
 import { slugify } from "@/lib/slugify";
+import { nombreEquipo } from "@/lib/sports-data/nombres-equipos";
+import { escudoEquipo } from "@/lib/sports-data/escudo-equipo";
+import { asignarEscudosManuales } from "@/lib/sports-data/escudos-manuales";
 import {
   idClubApi,
   normalizarEstadoPartido,
@@ -42,8 +45,8 @@ export function normalizarPartidoPersistido(partido: PartidoConAjuste): Match {
     awayTeamId: idClubApi(partido.visitanteExternoId, partido.visitanteNombre),
     homeTeamExternalId: partido.localExternoId,
     awayTeamExternalId: partido.visitanteExternoId,
-    homeTeamName: partido.localNombre,
-    awayTeamName: partido.visitanteNombre,
+    homeTeamName: nombreEquipo(partido.localExternoId, partido.localNombre),
+    awayTeamName: nombreEquipo(partido.visitanteExternoId, partido.visitanteNombre),
     homeTeamLogoUrl: partido.localLogoUrl ?? undefined,
     awayTeamLogoUrl: partido.visitanteLogoUrl ?? undefined,
     homeScore: ajuste?.corregirMarcador ? ajuste.golesLocal : partido.golesLocal,
@@ -88,7 +91,24 @@ export async function obtenerPartidosNormalizados({
     include: { ajusteEditorial: true },
     orderBy: { fechaHora: "asc" },
   });
-  return partidos.map(normalizarPartidoPersistido);
+  return completarEscudosManuales(partidos.map(normalizarPartidoPersistido));
+}
+
+export async function completarEscudosManuales(partidos: Match[]): Promise<Match[]> {
+  const necesitaEscudo = partidos.some((partido) =>
+    ((partido.homeTeamExternalId ?? 0) < 0 && !partido.homeTeamLogoUrl) ||
+    ((partido.awayTeamExternalId ?? 0) < 0 && !partido.awayTeamLogoUrl),
+  );
+  if (!necesitaEscudo) return partidos;
+
+  const equipos = await db.equipoExterno.findMany({
+    where: { proveedor: "API_FOOTBALL", pais: "Paraguay", nacional: false },
+    select: { nombre: true, logoUrl: true, ajusteEditorial: { select: { logoUrl: true } } },
+  });
+  return asignarEscudosManuales(partidos, equipos.map((equipo) => ({
+    nombre: equipo.nombre,
+    logoUrl: escudoEquipo(equipo.ajusteEditorial?.logoUrl, equipo.logoUrl),
+  })));
 }
 
 export async function obtenerJornadaClausuraPortada(temporada = 2026) {
@@ -145,12 +165,12 @@ export async function obtenerClubesNormalizados({
       : ajuste?.entrenador?.nombre ?? entrenadorApi ?? "A confirmar";
     return {
       id: idClubApi(equipo.externoId, equipo.nombre),
-      name: equipo.nombre,
+      name: nombreEquipo(equipo.externoId, equipo.nombre),
       slug: slugify(equipo.nombre),
       city: ajuste?.ciudad ?? equipo.ciudad ?? "Paraguay",
       stadium: ajuste?.estadio ?? equipo.estadio ?? "A confirmar",
       coach: entrenador,
-      logoUrl: ajuste?.logoUrl ?? equipo.logoUrl ?? undefined,
+      logoUrl: escudoEquipo(ajuste?.logoUrl, equipo.logoUrl),
       colors: ["#0f172a", "#d4af37"],
       active: equipo.activo,
     };
@@ -209,7 +229,7 @@ export async function obtenerResumenCompeticionInternacional(ligaId: number, tem
       const gc = esLocal ? partido.awayScore : partido.homeScore;
       const anterior = filas.get(id) ?? {
         clubId: id,
-        clubName: equipo.nombre,
+        clubName: nombreEquipo(equipo.externoId, equipo.nombre),
         clubLogoUrl: equipo.logoUrl ?? undefined,
         position: 0,
         played: 0,

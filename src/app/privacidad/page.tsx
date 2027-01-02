@@ -1,0 +1,8 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { SiteShell } from "@/components/layout/SiteShell";
+
+export const metadata: Metadata = { title: "Privacidad y medición" };
+export default function Privacidad() {
+  return <SiteShell><article className="mx-auto max-w-3xl px-4 py-10 text-slate-700"><h1 className="text-3xl font-black text-slate-950">Privacidad y medición</h1><div className="mt-6 grid gap-4 leading-7"><p>Ñandegol utiliza Google Analytics para entender cómo se visita el sitio y qué contenidos resultan de interés. La medición solo se activa si eliges aceptarla en el aviso de privacidad.</p><p>Google Analytics puede utilizar cookies para distinguir visitas y elaborar informes agregados, como páginas consultadas, país aproximado y tipo de dispositivo. Google procesa la información conforme a su <a className="font-bold text-red-700 underline" href="https://policies.google.com/privacy?hl=es" target="_blank" rel="noopener noreferrer">política de privacidad</a>.</p><p>Puedes aceptar o rechazar la medición, y cambiar tu elección en cualquier momento desde <strong>Preferencias de medición</strong> al pie del sitio. La elección se guarda en el almacenamiento local de tu navegador. Si cambias de navegador o borras sus datos, el sitio puede volver a consultarte.</p><p>El rechazo detiene la medición; las cookies de Analytics que se hayan creado antes pueden permanecer hasta que caduquen o las elimines desde tu navegador.</p><p>Para consultas sobre Ñandegol, utiliza nuestra página de <Link href="/contacto" className="font-bold text-red-700 underline">contacto</Link>.</p></div></article></SiteShell>;
+}

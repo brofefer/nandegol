@@ -1,28 +1,30 @@
 import { Clock, Flame } from "lucide-react";
 import Link from "next/link";
 import { AdSlot } from "@/components/ads/AdSlot";
+import { ProveedorPublicidad } from "@/components/ads/ProveedorPublicidad";
 import { SportsSidebarServer } from "@/components/home/SportsSidebarServer";
 import { AnimatedSection } from "@/components/layout/AnimatedSection";
 import { SiteShell } from "@/components/layout/SiteShell";
-import { MatchTicker } from "@/components/matches/MatchTicker";
+import { CampeonesTemporada } from "@/components/home/CampeonesTemporada";
 import { FeaturedNews } from "@/components/news/FeaturedNews";
 import { NewsGrid } from "@/components/news/NewsGrid";
 import { NewsEmptyState } from "@/components/news/NewsEmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { obtenerNoticiasPublicadas } from "@/lib/news";
-import { obtenerJornadaClausuraPortada } from "@/lib/sports-data/base-normalizada";
+import { campanasActivas } from "@/lib/publicidad/datos";
 
 export default async function Home() {
-  const [marcador, news] = await Promise.all([obtenerJornadaClausuraPortada(2026), obtenerNoticiasPublicadas()]);
+  const [news, campanas] = await Promise.all([obtenerNoticiasPublicadas(), campanasActivas(true).catch(() => ({} as Awaited<ReturnType<typeof campanasActivas>>))]);
   const featuredNews = news.find((item) => item.featured) ?? news[0];
   const noticiasSecundarias = news.filter((item) => item.id !== featuredNews?.id);
   const ultimaHora = news.filter((item) => item.breaking);
 
   return (
     <SiteShell>
-      <MatchTicker matches={marcador.partidos} jornadaInicial={marcador.jornada} temporada={marcador.temporada} />
-      <AdSlot ubicacion="portada-superior" formato="leaderboard" className="mx-auto mt-4 max-w-5xl" />
+      <ProveedorPublicidad inicial={campanas}>
+      <CampeonesTemporada />
+      <AdSlot ubicacion="portada-superior" formato="leaderboard" className="border-b border-slate-200 bg-white px-4 py-4" />
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[1fr_390px]">
         <div className="grid gap-6">
           {featuredNews ? <AnimatedSection><FeaturedNews article={featuredNews} /></AnimatedSection> : <AnimatedSection><NewsEmptyState /></AnimatedSection>}
@@ -38,6 +40,7 @@ export default async function Home() {
         <aside className="grid content-start gap-5">
           <SportsSidebarServer />
           <AdSlot ubicacion="portada-lateral" formato="rectangle" />
+          <AdSlot ubicacion="portada-lateral-vertical" formato="vertical" />
           {ultimaHora.length > 0 && <SidebarBlock title="Última hora" icon={<Flame className="h-5 w-5" />}>
             {ultimaHora.map((item) => <Link key={item.id} href={`/noticias/${item.slug}`} className="font-bold leading-6 text-slate-800 transition hover:text-red-700">{item.title}</Link>)}
           </SidebarBlock>}
@@ -50,6 +53,7 @@ export default async function Home() {
           </SidebarBlock>}
         </aside>
       </div>
+      </ProveedorPublicidad>
     </SiteShell>
   );
 }

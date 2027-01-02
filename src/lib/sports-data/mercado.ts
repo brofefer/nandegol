@@ -2,6 +2,7 @@ import "server-only";
 
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/slugify";
+import { nombreEquipo } from "@/lib/sports-data/nombres-equipos";
 import type { MarketClub, Transfer } from "@/types/transfer";
 
 export type MarketData = {
@@ -86,8 +87,8 @@ export async function obtenerDatosMercado(limite = 200): Promise<MarketData> {
     id: `api-${item.id}`,
     playerId: item.jugadorExternoId ?? undefined,
     player: item.jugadorNombre,
-    fromClub: item.equipoOrigen ?? "Sin club informado",
-    toClub: item.equipoDestino ?? "Sin destino informado",
+    fromClub: nombreEquipo(item.equipoOrigenId, item.equipoOrigen ?? "Sin club informado"),
+    toClub: nombreEquipo(item.equipoDestinoId, item.equipoDestino ?? "Sin destino informado"),
     fromClubLogoUrl: item.logoOrigen ?? undefined,
     toClubLogoUrl: item.logoDestino ?? undefined,
     paraguayanClubIds: [
@@ -133,7 +134,7 @@ export async function obtenerDatosMercado(limite = 200): Promise<MarketData> {
     if (idsConMovimientos.has(id) && !clubesPorId.has(id)) {
       clubesPorId.set(id, {
         id,
-        name: equipo.nombre,
+        name: nombreEquipo(equipo.externoId, equipo.nombre),
         logoUrl: equipo.logoUrl ?? undefined,
       });
     }

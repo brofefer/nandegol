@@ -17,6 +17,7 @@ import {
   type JugadorPlantelAdmin,
 } from "@/components/admin/ManualLineupEditor";
 import { formatearFecha, valorFechaHoraLocalParaguay } from "@/lib/fecha-hora";
+import { nombreEquipo } from "@/lib/sports-data/nombres-equipos";
 import type { AlineacionApi } from "@/lib/sports-data/detalle-partido";
 
 type Parametros = Promise<{ temporada?: string; liga?: string; pagina?: string }>;
@@ -159,7 +160,7 @@ export default async function AdminPartidosPage({ searchParams }: { searchParams
             <Card key={partido.id} className="overflow-hidden">
               <div className="grid gap-3 p-4 md:grid-cols-[150px_minmax(0,1fr)_auto] md:items-center">
                 <div className="text-sm"><strong>{formatearFecha(fechaHora)}</strong><p className="text-slate-500">{fechaHora.slice(11, 16)} · {partido.ronda ?? "Sin fase"}</p></div>
-                <div><p className="font-black text-slate-950">{partido.localNombre} <span className="px-2 text-slate-300">vs</span> {partido.visitanteNombre}</p><p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3.5 w-3.5" />{ajuste?.estadio ?? partido.estadio ?? "A confirmar"}</p></div>
+                <div><p className="font-black text-slate-950">{nombreEquipo(partido.localExternoId, partido.localNombre)} <span className="px-2 text-slate-300">vs</span> {nombreEquipo(partido.visitanteExternoId, partido.visitanteNombre)}</p><p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3.5 w-3.5" />{ajuste?.estadio ?? partido.estadio ?? "A confirmar"}</p></div>
                 <div className="flex items-center gap-2">
                   <Badge variant={ajuste ? "gold" : "outline"}>{ajuste ? "Corregido" : partido.estado}</Badge>
                   {partido.proveedor === "NANDEGOL_EDITORIAL" && <Badge variant="outline">Editorial</Badge>}
@@ -202,8 +203,8 @@ export default async function AdminPartidosPage({ searchParams }: { searchParams
                 </summary>
                 <ManualLineupEditor
                   partidoId={partido.id}
-                  localNombre={partido.localNombre}
-                  visitanteNombre={partido.visitanteNombre}
+                  localNombre={nombreEquipo(partido.localExternoId, partido.localNombre)}
+                  visitanteNombre={nombreEquipo(partido.visitanteExternoId, partido.visitanteNombre)}
                   localJugadores={jugadoresLocal}
                   visitanteJugadores={jugadoresVisitante}
                   localInicial={prepararInicial(alineacionLocal, jugadoresLocal)}

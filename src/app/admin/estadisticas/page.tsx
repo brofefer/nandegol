@@ -11,8 +11,8 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requerirPermiso } from "@/lib/admin/auth";
 import { LIGAS_API_FOOTBALL, obtenerLigaClausura } from "@/lib/sports-data/api-football/config";
+import { obtenerEstadisticasArqueros } from "@/lib/sports-data/arqueros";
 import {
-  obtenerArqueros,
   obtenerAsistidores,
   obtenerGoleadores,
   obtenerTarjetas,
@@ -47,22 +47,22 @@ export default async function AdminEstadisticasPage({ searchParams }: { searchPa
     obtenerGoleadores(consulta),
     obtenerAsistidores(consulta),
     obtenerTarjetas(consulta),
-    obtenerArqueros(consulta),
+    obtenerEstadisticasArqueros(ligaId, temporada),
   ]);
 
   const cobertura = [
     { nombre: "Goleadores", cantidad: goleadores.length },
     { nombre: "Asistidores", cantidad: asistidores.length },
     { nombre: "Tarjetas", cantidad: tarjetas.length },
-    { nombre: "Arqueros", cantidad: arqueros.length },
+    { nombre: "Arqueros", cantidad: arqueros.filas.length },
   ];
   const faltantes = cobertura.filter((item) => item.cantidad === 0);
 
   return (
     <AdminLayout title="Estadísticas">
       <Alert>
-        Estas son las mismas cifras que ve el público, leídas de los rankings sincronizados. Todavía
-        no se editan desde acá: si un dato está mal, hay que volver a sincronizar la competición.
+        Estas son las mismas cifras que ve el público, calculadas con los datos deportivos
+        sincronizados. Las titularidades de arqueros se cuentan desde las alineaciones disponibles.
       </Alert>
 
       <Card className="mt-4 p-5">
@@ -103,10 +103,8 @@ export default async function AdminEstadisticasPage({ searchParams }: { searchPa
             Sin datos: {faltantes.map((item) => item.nombre).join(", ")}
           </p>
           <p className="mt-1">
-            API-Football no publica todos los rankings para todas las ligas y temporadas. Probá la
-            operación “Estadísticas de jugadores” en Integración; si sigue vacío después de
-            sincronizar, es que la competición no tiene esos datos disponibles y no hay nada que
-            recuperar.
+            Es posible que falten datos de esta competición o que el proveedor los identifique
+            con otro torneo. Revisá la cobertura y la última sincronización en Integración.
           </p>
         </div>
       )}
@@ -122,7 +120,7 @@ export default async function AdminEstadisticasPage({ searchParams }: { searchPa
           <TabsContent value="goles"><TopScorersTable stats={goleadores} /></TabsContent>
           <TabsContent value="asistencias"><AssistantsTable stats={asistidores} /></TabsContent>
           <TabsContent value="tarjetas"><CardsTable stats={tarjetas} /></TabsContent>
-          <TabsContent value="arqueros"><GoalkeepersTable stats={arqueros} /></TabsContent>
+          <TabsContent value="arqueros"><GoalkeepersTable datos={arqueros} /></TabsContent>
         </Tabs>
       </div>
     </AdminLayout>

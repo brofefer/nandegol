@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { db } from "@/lib/db";
 import { obtenerEstadiosParaguayos } from "@/lib/admin-data/estadios";
 import { EstadioSelect } from "@/components/admin/EstadioSelect";
+import { nombreEquipo } from "@/lib/sports-data/nombres-equipos";
+import { escudoEquipo } from "@/lib/sports-data/escudo-equipo";
 
 export default async function AdminClubesPage({ searchParams }: { searchParams: Promise<{ buscar?: string }> }) {
   const buscar = (await searchParams).buscar?.trim() ?? "";
@@ -37,7 +39,7 @@ export default async function AdminClubesPage({ searchParams }: { searchParams: 
       <div className="grid gap-3 lg:grid-cols-2">
         {equipos.map((equipo) => {
           const ajuste = equipo.ajusteEditorial;
-          const logoVisible = ajuste?.logoUrl ?? equipo.logoUrl;
+          const logoVisible = escudoEquipo(ajuste?.logoUrl, equipo.logoUrl);
           const tecnicoApi = equipo.entrenadores[0]?.entrenador;
           const tecnicoVisible = ajuste?.sinEntrenador ? "Sin entrenador confirmado" : ajuste?.entrenador?.nombre ?? tecnicoApi?.nombre ?? "A confirmar";
           const estadioVisible = ajuste?.estadio ?? equipo.estadio ?? "";
@@ -48,7 +50,7 @@ export default async function AdminClubesPage({ searchParams }: { searchParams: 
             <Card key={equipo.id} className="overflow-hidden">
               <div className="flex items-center gap-4 p-4">
                 {logoVisible ? <Image src={logoVisible} alt="" width={52} height={52} className="h-12 w-12 object-contain" /> : <span className="grid h-12 w-12 place-items-center rounded-full bg-slate-100"><Shield className="h-6 w-6 text-slate-400" /></span>}
-                <div className="min-w-0 flex-1"><h2 className="truncate font-black text-slate-950">{equipo.nombre}</h2><p className="mt-1 text-sm text-slate-500">DT: {tecnicoVisible}</p></div>
+                <div className="min-w-0 flex-1"><h2 className="truncate font-black text-slate-950">{nombreEquipo(equipo.externoId, equipo.nombre)}</h2><p className="mt-1 text-sm text-slate-500">DT: {tecnicoVisible}</p></div>
                 <Badge variant={ajuste ? "gold" : "outline"}>{ajuste ? "Corregido" : "API"}</Badge>
               </div>
               <details className="border-t border-slate-100 bg-slate-50/60">

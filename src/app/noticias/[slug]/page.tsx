@@ -69,7 +69,9 @@ export default async function ArticlePage({ params }: Props) {
           </div>
         </header>
         <figure className="my-8 overflow-hidden rounded-lg">
-          <img src={article.imageUrl} alt={article.title} className="h-auto w-full" />
+          <div className="flex justify-center bg-slate-100">
+            <img src={article.imageUrl} alt={article.title} className="block h-auto max-h-[min(70vh,600px)] w-auto max-w-full object-contain" />
+          </div>
           {article.imageCredit && <figcaption className="bg-white p-3 text-sm text-slate-500">Imagen: {article.imageCredit}</figcaption>}
         </figure>
         <ArticleBody article={article} />

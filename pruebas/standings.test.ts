@@ -46,6 +46,12 @@ function fila(tabla: Standing[], clubId: string) {
 }
 
 describe("puntaje", () => {
+  it("incluye adjudicaciones con marcador y no inventa resultados de walkover", () => {
+    const tabla = calcularTabla([partido("olimpia", "cerro", 3, 0, "awarded"), partido("cerro", "libertad", null, null, "walkover")], CLUBES);
+    assert.equal(fila(tabla, "olimpia").points, 3);
+    assert.equal(fila(tabla, "cerro").played, 1);
+    assert.equal(fila(tabla, "libertad").played, 0);
+  });
   it("la victoria otorga tres puntos", () => {
     const tabla = calcularTabla([partido("cerro", "olimpia", 2, 0)], CLUBES);
     assert.equal(fila(tabla, "cerro").points, 3);

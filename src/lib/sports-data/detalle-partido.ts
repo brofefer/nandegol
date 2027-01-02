@@ -1,7 +1,8 @@
 import "server-only";
 
 import { db } from "@/lib/db";
-import { normalizarPartidoPersistido } from "@/lib/sports-data/base-normalizada";
+import { completarEscudosManuales, normalizarPartidoPersistido } from "@/lib/sports-data/base-normalizada";
+import { nombreEquipo } from "@/lib/sports-data/nombres-equipos";
 import type { CoberturaLigaApi, EventoFixtureApi } from "@/lib/sports-data/api-football/types";
 import type { Match } from "@/types/match";
 
@@ -72,14 +73,24 @@ export async function obtenerDetallePartido(id: string): Promise<DetallePartidoP
   );
   const usarApi = alineacionesApi.length > 0;
   const usarEditorial = !usarApi && alineacionesEditoriales.length > 0;
+  const [partido] = await completarEscudosManuales([normalizarPartidoPersistido(registro)]);
 
   return {
-    partido: normalizarPartidoPersistido(registro),
+    partido,
     arbitro: registro.arbitro,
     ciudad: registro.ciudad,
-    eventos: leerJson<EventoFixtureApi[]>(registro.datosEventos, []),
-    alineaciones: usarApi ? alineacionesApi : alineacionesEditoriales,
-    estadisticas: leerJson<EstadisticaEquipoApi[]>(registro.datosEstadisticas, []),
+    eventos: leerJson<EventoFixtureApi[]>(registro.datosEventos, []).map((evento) => ({
+      ...evento,
+      team: evento.team ? { ...evento.team, name: nombreEquipo(evento.team.id, evento.team.name) } : evento.team,
+    })),
+    alineaciones: (usarApi ? alineacionesApi : alineacionesEditoriales).map((fila) => ({
+      ...fila,
+      team: fila.team?.name ? { ...fila.team, name: nombreEquipo(fila.team.id, fila.team.name) } : fila.team,
+    })),
+    estadisticas: leerJson<EstadisticaEquipoApi[]>(registro.datosEstadisticas, []).map((fila) => ({
+      ...fila,
+      team: fila.team?.name ? { ...fila.team, name: nombreEquipo(fila.team.id, fila.team.name) } : fila.team,
+    })),
     cobertura: {
       eventos: cobertura.fixtures?.events === true,
       alineaciones: cobertura.fixtures?.lineups === true,

@@ -1,37 +1,21 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ResponsiveTableView } from "@/components/tables/ResponsiveTableView";
-import { clubById } from "@/data/clubs";
-import { playerById } from "@/data/players";
-import type { PlayerStat } from "@/components/stats/TopScorersTable";
+import type { obtenerEstadisticasArqueros } from "@/lib/sports-data/arqueros";
 
-export function GoalkeepersTable({ stats }: { stats: PlayerStat[] }) {
-  const rows = stats.filter((row) => row.position === "goalkeeper" || playerById.get(row.playerId)?.position === "goalkeeper");
-  const complete = (
-    <div className="overflow-x-auto border-y border-slate-200 bg-white md:rounded-md md:border">
-      <Table>
-        <TableHeader><TableRow className="bg-slate-50"><TableHead>Arquero</TableHead><TableHead>Club</TableHead><TableHead className="text-center">Vallas invictas</TableHead><TableHead className="text-center">GC</TableHead><TableHead className="text-center">PJ</TableHead></TableRow></TableHeader>
-        <TableBody>{rows.map((row) => <TableRow key={row.playerId} className="hover:bg-slate-50"><TableCell className="min-w-52 font-bold">{row.playerName ?? playerById.get(row.playerId)?.name ?? row.playerId}</TableCell><TableCell className="min-w-40 text-slate-500">{row.clubName ?? clubById.get(row.clubId)?.name ?? row.clubId}</TableCell><TableCell className="text-center">{row.cleanSheets}</TableCell><TableCell className="text-center">{row.goalsAgainst}</TableCell><TableCell className="text-center">{row.played}</TableCell></TableRow>)}</TableBody>
-      </Table>
-    </div>
-  );
-  const summary = (
-    <div className="overflow-hidden border-y border-slate-200 bg-white">
-      <Table className="table-fixed">
-        <TableHeader><TableRow className="bg-slate-50"><TableHead>Arquero</TableHead><TableHead className="w-16 text-center">Inv.</TableHead><TableHead className="w-12 text-center">PJ</TableHead></TableRow></TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.playerId}>
-              <TableCell className="min-w-0 px-3">
-                <strong className="block truncate text-sm">{row.playerName ?? playerById.get(row.playerId)?.name ?? row.playerId}</strong>
-                <span className="block truncate text-[11px] text-slate-500">{row.clubName ?? clubById.get(row.clubId)?.name ?? row.clubId}</span>
-              </TableCell>
-              <TableCell className="px-1 text-center font-black tabular-nums">{row.cleanSheets}</TableCell>
-              <TableCell className="px-1 text-center tabular-nums">{row.played}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  );
-  return <ResponsiveTableView summary={summary} complete={complete} />;
+type DatosArqueros = Awaited<ReturnType<typeof obtenerEstadisticasArqueros>>;
+
+export function GoalkeepersTable({ datos }: { datos: DatosArqueros }) {
+  if (!datos.filas.length) {
+    return <div className="rounded-md border border-slate-200 bg-white p-6 text-sm leading-6 text-slate-600">
+      <p className="font-bold text-slate-900">No hay titularidades de arqueros registradas para este torneo y temporada.</p>
+      <p className="mt-1">La lista se construye a partir de las alineaciones disponibles de partidos disputados.</p>
+    </div>;
+  }
+  return <section aria-label="Titularidades de arqueros">
+    <p className="mb-3 text-sm text-slate-600">Arqueros ordenados por partidos en los que figuran como titulares en las alineaciones registradas. No incluye ingresos desde el banco.</p>
+    <div className="overflow-x-auto border-y border-slate-200 bg-white md:rounded-md md:border"><Table>
+      <TableHeader><TableRow className="bg-slate-50"><TableHead>Arquero</TableHead><TableHead>Club</TableHead><TableHead className="text-center">Titularidades registradas</TableHead></TableRow></TableHeader>
+      <TableBody>{datos.filas.map((fila) => <TableRow key={`${fila.jugadorId}-${fila.equipoId}`}><TableCell className="font-bold">{fila.jugador}</TableCell><TableCell className="text-slate-500">{fila.equipo}</TableCell><TableCell className="text-center font-bold tabular-nums">{fila.titularidades}</TableCell></TableRow>)}</TableBody>
+    </Table></div>
+    <p className="mt-3 text-xs leading-5 text-slate-500">Cobertura: {datos.alineacionesRegistradas} de {datos.alineacionesEsperadas} alineaciones de equipo en {datos.partidosJugados} partidos disputados. {datos.alineacionesRegistradas < datos.alineacionesEsperadas ? "Faltan alineaciones, por lo que algunas cifras pueden estar incompletas. " : ""}Goles recibidos y atajadas no se muestran mientras no puedan verificarse por torneo.</p>
+  </section>;
 }

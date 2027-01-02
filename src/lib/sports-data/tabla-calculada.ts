@@ -8,6 +8,7 @@ import {
   obtenerPartidosNormalizados,
 } from "@/lib/sports-data/base-normalizada";
 import { idClubApi } from "@/lib/sports-data/api-football/normalizadores";
+import { nombreEquipo } from "@/lib/sports-data/nombres-equipos";
 import type { Club } from "@/types/club";
 import type { Match } from "@/types/match";
 import type { Standing } from "@/types/standing";
@@ -37,7 +38,7 @@ export type TablaCalculada = {
 };
 
 function sinMarcador(partido: Match) {
-  return partido.status === "finished" && (partido.homeScore === null || partido.awayScore === null);
+  return ["finished", "awarded", "walkover"].includes(partido.status) && (partido.homeScore === null || partido.awayScore === null);
 }
 
 /**
@@ -74,7 +75,7 @@ async function clubesDesdePartidos(temporada: number, ligaId: number): Promise<C
       if (porId.has(clubId)) continue;
       porId.set(clubId, {
         id: clubId,
-        name: lado.nombre,
+        name: nombreEquipo(lado.id, lado.nombre),
         slug: slugify(lado.nombre),
         city: "Paraguay",
         stadium: "A confirmar",
@@ -115,7 +116,7 @@ export async function calcularTablaDesdePartidos({
   const idsDelCatalogo = new Set(delCatalogo.map((club) => club.id));
   const clubes = [...delCatalogo, ...derivados.filter((club) => !idsDelCatalogo.has(club.id))];
 
-  const finalizados = partidos.filter((partido) => partido.status === "finished");
+  const finalizados = partidos.filter((partido) => ["finished", "awarded", "walkover"].includes(partido.status));
   const standings = calcularTabla(partidos, clubes).map((fila) => ({
     ...fila,
     clubName: clubes.find((club) => club.id === fila.clubId)?.name ?? fila.clubId,
